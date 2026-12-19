@@ -14,6 +14,7 @@ import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RateLimit;
+import com.fairylandfuture.gateway.domain.model.site.valueobject.RuleMatches;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RulePath;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteRule;
 import com.fairylandfuture.gateway.domain.port.ReleaseStorage;
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -49,6 +51,10 @@ public class SiteServiceApplication {
 
     private static List<RulePath> parsePaths(SiteCommand command) {
         return RulePath.parseAll(command.getRules().stream().map(RuleCommand::getPath).toList());
+    }
+
+    private static List<Long> ruleIds(SiteCommand command) {
+        return command.getRules().stream().map(RuleCommand::getRuleId).toList();
     }
 
     /**
@@ -83,6 +89,9 @@ public class SiteServiceApplication {
     public SiteResult create(CurrentUser caller, SiteCommand command) {
         List<DomainName> domains = DomainName.parseAll(command.getDomains());
         List<RulePath> paths = parsePaths(command);
+        if (ruleIds(command).stream().anyMatch(Objects::nonNull)) {
+            throw DomainException.invalid("新建站点时不能指定 ruleId,规则的编号由网关分配");
+        }
         IpAccess ipAccess = IpAccess.parse(command.getIpAllow(), command.getIpDeny());
         String externalRef = normalize(command.getExternalRef());
         quota.check(domains.size());
@@ -91,8 +100,9 @@ public class SiteServiceApplication {
             // 先检查标识:重复提交同一个请求时,应该得到已有站点的编号,而不是域名冲突
             checkExternalRef(ownerId, externalRef, null);
             checkAvailable(domains, null);
+            RuleMatches matches = RuleMatches.match(List.of(), ruleIds(command), paths);
             long id = sites.add(SiteDomain.create(command.getName(), ownerId, domains, command.isForceHttps(), ipAccess,
-                    toRules(command, paths, List.of()), externalRef));
+                    toRules(command, paths, matches), externalRef));
             certificates.reuseRetained(id, retention.cutoff());
             return noted(find(id));
         });
@@ -107,6 +117,8 @@ public class SiteServiceApplication {
         quota.check(domains.size());
         SiteDomain updated = publisher.change(() -> {
             SiteDomain site = find(id);
+            // 在锁里对应:读到的原有规则不会被其他修改改变
+            RuleMatches matches = site.matchRules(ruleIds(command), paths);
             long ownerId = resolveOwner(caller, command.getOwner(), site.getOwnerId());
             checkAvailable(domains, id);
             String externalRef = command.getExternalRef() == null
@@ -114,7 +126,7 @@ public class SiteServiceApplication {
             checkExternalRef(ownerId, externalRef, id);
             certificates.retain(site.getDomains().stream().filter(domain -> !domains.contains(domain)).toList());
             site.modify(command.getName(), ownerId, domains, command.isForceHttps(), ipAccess,
-                    toRules(command, paths, site.getRules()), externalRef);
+                    toRules(command, paths, matches), externalRef);
             sites.update(site);
             certificates.reuseRetained(id, retention.cutoff());
             return noted(find(id));
@@ -169,18 +181,24 @@ public class SiteServiceApplication {
     }
 
     /**
-     * existing 是站点原来的规则,新建时为空。
+     * matches 是与原有规则的对应关系,新建时都没有对应。对应上的规则保留原来的编号。
      */
-    private List<SiteRule> toRules(SiteCommand command, List<RulePath> paths, List<SiteRule> existing) {
+    private List<SiteRule> toRules(SiteCommand command, List<RulePath> paths, RuleMatches matches) {
         List<SiteRule> rules = new ArrayList<>();
         for (int i = 0; i < paths.size(); i++) {
             RuleCommand rule = command.getRules().get(i);
-            rules.add(toRule(rule, paths.get(i), existing).withRateLimit(toRateLimit(rule.getRateLimit())));
+            SiteRule previous = matches.get(i).orElse(null);
+            rules.add(toRule(rule, paths.get(i), previous, matches)
+                    .withRateLimit(toRateLimit(rule.getRateLimit()))
+                    .withId(previous == null ? null : previous.getId()));
         }
         return rules;
     }
 
-    private SiteRule toRule(RuleCommand rule, RulePath path, List<SiteRule> existing) {
+    /**
+     * previous 是对应的原有规则,没有时为 null。
+     */
+    private SiteRule toRule(RuleCommand rule, RulePath path, SiteRule previous, RuleMatches matches) {
         return switch (rule.getType()) {
             case PROXY -> {
                 if (rule.getUpstream() == null || rule.getSpaFallback() != null || rule.getStripPrefix() != null) {
@@ -200,20 +218,24 @@ public class SiteServiceApplication {
                 }
                 yield SiteRule.staticFiles(path, Boolean.TRUE.equals(rule.getSpaFallback()))
                         .withStripPrefix(rule.getStripPrefix() == null
-                                ? stripsPrefix(path, existing) : rule.getStripPrefix());
+                                ? stripsPrefix(rule, path, previous, matches) : rule.getStripPrefix());
             }
         };
     }
 
     /**
-     * 没有指定 stripPrefix 时,原有的规则保持不变,新的规则去掉前缀。
+     * 没有指定 stripPrefix 时,原有的静态规则保持不变,包括带编号改了路径的;新的规则去掉前缀。
      * 以前没有这个设置,旧的调用方修改站点时不会传,不能因此改变网站的文件路径。
+     * 旧的调用方不传编号,只增删路径末尾的 / 时,规则按新的规则处理,但仍沿用原来那条静态规则的 stripPrefix。
      */
-    private static boolean stripsPrefix(RulePath path, List<SiteRule> existing) {
-        return existing.stream()
-                .filter(rule -> rule.getType() == SiteRuleType.STATIC
-                        && rule.getPath().withSlash().equals(path.withSlash()))
-                .findFirst().map(SiteRule::isStripPrefix).orElse(true);
+    private static boolean stripsPrefix(RuleCommand rule, RulePath path, SiteRule previous, RuleMatches matches) {
+        if (previous != null && previous.getType() == SiteRuleType.STATIC) {
+            return previous.isStripPrefix();
+        }
+        if (rule.getRuleId() == null) {
+            return matches.slashVariant(path).map(SiteRule::isStripPrefix).orElse(true);
+        }
+        return true;
     }
 
     private RateLimit toRateLimit(RateLimitSetting limit) {

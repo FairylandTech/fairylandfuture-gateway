@@ -48,6 +48,7 @@ public class SiteResult {
     @AllArgsConstructor
     public static class RuleResult {
 
+        private final long ruleId;
         private final String path;
         private final SiteRuleType type;
         private final String upstream;
@@ -60,7 +61,7 @@ public class SiteResult {
 
         private static RuleResult of(SiteRule rule) {
             boolean proxy = rule.getType() == SiteRuleType.PROXY;
-            return new RuleResult(rule.getPath().getValue(), rule.getType(), rule.getUpstreamName(),
+            return new RuleResult(rule.getId(), rule.getPath().getValue(), rule.getType(), rule.getUpstreamName(),
                     proxy ? rule.isWebsocket() : null, proxy ? null : rule.isSpaFallback(),
                     proxy ? rule.isRequireKey() : null, toSetting(rule.getRateLimit()), rule.getReadTimeout(),
                     proxy ? null : rule.isStripPrefix());

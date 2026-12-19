@@ -72,6 +72,43 @@ POST /api/v1/sites
 
 `PROXY` 规则把完整的路径原样转发给后端,不去掉前缀。没有匹配的规则时返回 404。
 
+## 规则编号
+
+每条规则有一个编号 `ruleId`,由网关分配,在站点的响应里返回:
+
+```json
+"rules": [
+  { "ruleId": 1, "path": "/",    "type": "PROXY", "upstream": "order-api" },
+  { "ruleId": 2, "path": "/v2/", "type": "PROXY", "upstream": "order-api" }
+]
+```
+
+修改路径、调整顺序时编号不变。Kong 里这条规则的服务按编号命名,名称也不变,限流计数不会因为改名而清零。
+
+修改站点(`PUT /api/v1/sites/{id}`)时要提交全部规则,按下面的方式对应原有的规则:
+
+1. 带 `ruleId` 的,对应这个编号的规则,可以同时修改 `path` 和其他设置。编号必须属于本站点,同一个编号只能出现一次,否则返回 `422`,不会改为按路径对应。
+2. 不带 `ruleId` 的,对应路径完全相同、还没有被第 1 步对应的规则。`/api` 和 `/api/` 是不同的路径。
+3. 没有对应的是新规则,得到新的编号。没有被对应的原有规则会被删除。
+
+对应的结果与规则的提交顺序无关。例如把上面的两条规则交换路径和顺序:
+
+```text
+PUT /api/v1/sites/1
+{
+  "name": "订单接口",
+  "domains": ["api.example.com"],
+  "rules": [
+    { "ruleId": 1, "path": "/v2/", "type": "PROXY", "upstream": "order-api" },
+    { "ruleId": 2, "path": "/",    "type": "PROXY", "upstream": "order-api" }
+  ]
+}
+```
+
+- 新建站点时不能填写 `ruleId`。
+- 不传 `ruleId` 的调用方仍然可以使用:只改名称、域名、顺序或其他设置时编号不变;改了路径的规则会变成新规则,原来的编号随旧规则删除。
+- 静态规则不传 `stripPrefix` 时,沿用对应的原有静态规则的设置,带 `ruleId` 改了路径也一样。不带 `ruleId`、只增删了路径末尾的 `/` 时,虽然是新规则,也沿用原来那条静态规则的 `stripPrefix`。由 `PROXY` 改为 `STATIC` 的规则按新规则处理,默认为 `true`。
+
 ## 静态站点
 
 1. 新建带 `STATIC` 规则的站点,可以和 `PROXY` 规则一起使用:
@@ -333,7 +370,7 @@ POST /api/v1/sites
 
 - `second`、`minute`、`hour` 至少设置一个,较长时间的次数不能小于较短时间的。
 - 每条规则单独计数。`requireKey` 为 `true` 的规则按访问密钥计数,其他规则按访客 IP 计数,同样不适合放在 CDN 后面使用。
-- 计数保存在 Kong 的内存里,重启 Kong 后清零。
+- 计数保存在 Kong 的内存里,重启 Kong 后清零。修改站点时,保留[编号](#规则编号)的规则不会因为改名而清零。
 - 响应头 `RateLimit-Limit`、`RateLimit-Remaining` 和 `RateLimit-Reset` 是剩余次数等信息。
 
 ### 访问密钥

@@ -21,8 +21,10 @@ import org.yaml.snakeyaml.Yaml;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class KongConfigRendererTest {
 
@@ -30,9 +32,17 @@ class KongConfigRendererTest {
 
     private final KongConfigRenderer renderer = new KongConfigRenderer();
 
+    /**
+     * 没有编号的规则按顺序编为 1、2、3……
+     */
     private static SiteDomain site(long id, boolean forceHttps, List<String> domains, SiteRule... rules) {
         return SiteDomain.builder().id(id).name("a").ownerId(1).ownerName("admin").domains(DomainName.parseAll(domains))
-                .forceHttps(forceHttps).rules(List.of(rules)).build();
+                .forceHttps(forceHttps).rules(numbered(rules)).build();
+    }
+
+    private static List<SiteRule> numbered(SiteRule... rules) {
+        return IntStream.range(0, rules.length)
+                .mapToObj(i -> rules[i].getId() == null ? rules[i].withId(i + 1L) : rules[i]).toList();
     }
 
     private String render(List<UpstreamDomain> upstreams, List<SiteDomain> sites, List<IssuedCertificate> certificates,
@@ -73,14 +83,14 @@ class KongConfigRendererTest {
                     - http
                     - https
                     strip_path: false
-                - name: site-12-1
+                - name: site-12-r1
                   host: up-3
                   protocol: http
                   connect_timeout: 5000
                   read_timeout: 60000
                   write_timeout: 60000
                   routes:
-                  - name: site-12-1-example.com
+                  - name: site-12-r1-example.com
                     hosts:
                     - example.com
                     paths:
@@ -90,7 +100,7 @@ class KongConfigRendererTest {
                     https_redirect_status_code: 308
                     strip_path: false
                     preserve_host: true
-                  - name: site-12-1-www.example.com
+                  - name: site-12-r1-www.example.com
                     hosts:
                     - www.example.com
                     paths:
@@ -100,14 +110,14 @@ class KongConfigRendererTest {
                     - https
                     strip_path: false
                     preserve_host: true
-                - name: site-12-2
+                - name: site-12-r2
                   host: up-3
                   protocol: http
                   connect_timeout: 5000
                   read_timeout: 3600000
                   write_timeout: 3600000
                   routes:
-                  - name: site-12-2-example.com
+                  - name: site-12-r2-example.com
                     hosts:
                     - example.com
                     paths:
@@ -118,7 +128,7 @@ class KongConfigRendererTest {
                     https_redirect_status_code: 308
                     strip_path: false
                     preserve_host: true
-                  - name: site-12-2-www.example.com
+                  - name: site-12-r2-www.example.com
                     hosts:
                     - www.example.com
                     paths:
@@ -154,11 +164,11 @@ class KongConfigRendererTest {
                 SiteRule.staticFiles(RulePath.parse("/"), true),
                 SiteRule.staticFiles(RulePath.parse("/docs/"), false));
         assertThat(render(List.of(), List.of(site), List.of(), NO_ADMIN)).contains("""
-                - name: site-12-1
+                - name: site-12-r1
                   url: http://static:8080/spa/12/
                   connect_timeout: 5000
                 """, """
-                - name: site-12-2
+                - name: site-12-r2
                   url: http://static:8080/plain/12/
                   connect_timeout: 5000
                 """);
@@ -172,16 +182,16 @@ class KongConfigRendererTest {
     void stripsPrefixOfStaticRules(String path) {
         var site = SiteDomain.builder().id(12L).name("a").ownerId(1).domains(DomainName.parseAll(List.of("example.com")))
                 .ipAccess(IpAccess.parse(List.of("10.0.0.0/8"), null)).forceHttps(true)
-                .rules(List.of(SiteRule.staticFiles(RulePath.parse(path), false))).build();
+                .rules(numbered(SiteRule.staticFiles(RulePath.parse(path), false))).build();
         String yaml = render(List.of(), List.of(site), List.of(), NO_ADMIN);
         assertThat(yaml).contains("""
-                - name: site-12-1
+                - name: site-12-r1
                   url: http://static:8080/plain/12/
                   connect_timeout: 5000
                   read_timeout: 60000
                   write_timeout: 60000
                   routes:
-                  - name: site-12-1-example.com
+                  - name: site-12-r1-example.com
                     hosts:
                     - example.com
                     paths:
@@ -191,13 +201,13 @@ class KongConfigRendererTest {
                     - https
                     strip_path: true
                 """, """
-                - name: site-12-1-slash
+                - name: site-12-r1-slash
                   url: http://static:8080/slash
                   connect_timeout: 5000
                   read_timeout: 60000
                   write_timeout: 60000
                   routes:
-                  - name: site-12-1-slash-example.com
+                  - name: site-12-r1-slash-example.com
                     hosts:
                     - example.com
                     paths:
@@ -216,7 +226,7 @@ class KongConfigRendererTest {
                 SiteRule.staticFiles(RulePath.parse("/docs/"), false).withStripPrefix(false),
                 SiteRule.staticFiles(RulePath.parse("/old"), false).withStripPrefix(false));
         assertThat(paths(site)).containsExactly(
-                "site-12-1 strip=false [/docs/]", "site-12-2 strip=false [~/old$, /old/]");
+                "site-12-r1 strip=false [/docs/]", "site-12-r2 strip=false [~/old$, /old/]");
     }
 
     /**
@@ -233,10 +243,10 @@ class KongConfigRendererTest {
                 SiteRule.staticFiles(RulePath.parse("/c/"), true),
                 SiteRule.staticFiles(RulePath.parse("/"), true));
         assertThat(paths(site)).containsExactly(
-                "site-12-1 strip=false [~/a$]", "site-12-2 strip=true [/a/]",
-                "site-12-3-slash strip=false [~/b$]", "site-12-4 strip=false [/b/]",
-                "site-12-5-slash strip=false [~/c$]", "site-12-6 strip=true [/c/]",
-                "site-12-7 strip=false [/]");
+                "site-12-r1 strip=false [~/a$]", "site-12-r2 strip=true [/a/]",
+                "site-12-r3-slash strip=false [~/b$]", "site-12-r4 strip=false [/b/]",
+                "site-12-r5-slash strip=false [~/c$]", "site-12-r6 strip=true [/c/]",
+                "site-12-r7 strip=false [/]");
     }
 
     /**
@@ -246,6 +256,32 @@ class KongConfigRendererTest {
     void siteWithoutDomainsHasNoRoutes() {
         var site = site(12, true, List.of(), SiteRule.staticFiles(RulePath.parse("/"), true));
         assertThat(render(List.of(), List.of(site), List.of(), NO_ADMIN)).isEqualTo("_format_version: '3.0'\n");
+    }
+
+    /**
+     * 服务名用规则的编号,不用顺序:调整顺序后服务名不变,Kong 的限流计数不会清零。
+     */
+    @Test
+    void namesServicesByRuleId() {
+        SiteRule api = SiteRule.proxy(RulePath.parse("/api/"), 3, "a", false).withId(7L);
+        SiteRule docs = SiteRule.staticFiles(RulePath.parse("/docs"), false).withId(3L);
+        assertThat(paths(site(12, true, List.of("example.com"), api, docs))).containsExactly(
+                "site-12-r7 strip=false [/api/]", "site-12-r3 strip=true [/docs/]",
+                "site-12-r3-slash strip=false [~/docs$]");
+        assertThat(paths(site(12, true, List.of("example.com"), docs, api))).containsExactly(
+                "site-12-r3 strip=true [/docs/]", "site-12-r3-slash strip=false [~/docs$]",
+                "site-12-r7 strip=false [/api/]");
+        assertThat(render(List.of(), List.of(site(12, true, List.of("example.com"), docs, api)), List.of(), NO_ADMIN))
+                .contains("- name: site-12-r3-example.com", "- name: site-12-r3-slash-example.com",
+                        "- name: site-12-r7-example.com");
+    }
+
+    @Test
+    void rulesMustBeSavedBeforeRendering() {
+        var site = SiteDomain.builder().id(12L).name("a").ownerId(1).domains(DomainName.parseAll(List.of("example.com")))
+                .forceHttps(true).rules(List.of(SiteRule.staticFiles(RulePath.parse("/"), false))).build();
+        assertThatThrownBy(() -> render(List.of(), List.of(site), List.of(), NO_ADMIN))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("规则还没有保存");
     }
 
     /**
@@ -268,7 +304,7 @@ class KongConfigRendererTest {
                 SiteRule.proxy(RulePath.parse("/ws/"), 3, "a", true).withReadTimeout(120),
                 SiteRule.proxy(RulePath.parse("/"), 3, "a", false));
         assertThat(render(List.of(), List.of(site), List.of(), NO_ADMIN)).contains("""
-                - name: site-12-1
+                - name: site-12-r1
                   host: up-3
                   protocol: http
                   retries: 0
@@ -281,7 +317,7 @@ class KongConfigRendererTest {
                   read_timeout: 120000
                   write_timeout: 3600000
                 """, """
-                - name: site-12-3
+                - name: site-12-r3
                   host: up-3
                   protocol: http
                   connect_timeout: 5000
@@ -293,7 +329,7 @@ class KongConfigRendererTest {
     void rendersProtection() {
         var site = SiteDomain.builder().id(12L).name("a").ownerId(1).domains(DomainName.parseAll(List.of("example.com")))
                 .forceHttps(true).ipAccess(IpAccess.parse(List.of("10.0.0.0/8"), List.of("10.0.0.9", "2001:db8::/32")))
-                .rules(List.of(
+                .rules(numbered(
                         SiteRule.staticFiles(RulePath.parse("/"), false).withRateLimit(RateLimit.parse(null, 60, null)),
                         SiteRule.proxy(RulePath.parse("/api/"), 3, "a", false).withRequireKey(true)
                                 .withRateLimit(RateLimit.parse(5, null, 1000)))).build();
@@ -356,7 +392,7 @@ class KongConfigRendererTest {
                 certificates:
                 """);
         // 证书验证不受黑白名单影响
-        assertThat(yaml.substring(yaml.indexOf("acme-challenge"), yaml.indexOf("site-12-1"))).doesNotContain("plugins");
+        assertThat(yaml.substring(yaml.indexOf("acme-challenge"), yaml.indexOf("site-12-r1"))).doesNotContain("plugins");
     }
 
     @Test

@@ -39,6 +39,10 @@ public class SiteCommand {
     @Builder
     public static class RuleCommand {
 
+        /**
+         * 原有规则的编号,修改站点时用来对应原有的规则。
+         */
+        private final Long ruleId;
         private final String path;
         private final SiteRuleType type;
         private final String upstream;

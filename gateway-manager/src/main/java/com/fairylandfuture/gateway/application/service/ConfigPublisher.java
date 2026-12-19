@@ -6,6 +6,7 @@ import com.fairylandfuture.gateway.common.support.Elapsed;
 import com.fairylandfuture.gateway.domain.model.proxy.valueobject.ProxyConfiguration;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.port.ChangeLock;
+import com.fairylandfuture.gateway.domain.port.DeferredConstraints;
 import com.fairylandfuture.gateway.domain.port.ProxyServer;
 import com.fairylandfuture.gateway.domain.repository.CertificateRepository;
 import com.fairylandfuture.gateway.domain.repository.SiteKeyRepository;
@@ -29,6 +30,7 @@ public class ConfigPublisher {
 
     private final TransactionTemplate transaction;
     private final ChangeLock lock;
+    private final DeferredConstraints constraints;
     private final UpstreamRepository upstreams;
     private final SiteRepository sites;
     private final SiteKeyRepository accessKeys;
@@ -53,6 +55,8 @@ public class ConfigPublisher {
             lock.acquire();
             long locked = System.nanoTime();
             T result = change.get();
+            // 约束冲突要在下发前发现,不能等到提交
+            constraints.check();
             if (!changed.test(result)) {
                 return result;
             }

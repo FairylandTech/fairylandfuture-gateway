@@ -8,7 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 站点规则表,(site_id, position) 不重复。upstreamName 来自关联查询。
+ * 站点规则表,(site_id, position) 和 (site_id, path) 不重复,两项都在提交时才检查。upstreamName 来自关联查询。
  */
 @Getter
 @Setter

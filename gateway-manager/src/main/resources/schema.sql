@@ -1,4 +1,4 @@
--- 表结构版本:4
+-- 表结构版本:5
 -- manager 每次启动都会完整执行一遍本文件,所以每条语句都必须可以重复执行(if not exists 等)。
 -- 修改表结构时不要改已有的建表语句,它们对已有的数据库不起作用。在文件末尾添加新的语句,并把第一行的版本加 1。
 -- 备份和恢复的脚本用第一行的版本判断备份能否恢复。
@@ -156,11 +156,11 @@ create table if not exists site_rules
             end)
 );
 create index if not exists site_rules_upstream_id_idx on site_rules (upstream_id);
-comment on table site_rules is '站点的路径规则。修改站点时全部删除并重新添加';
+comment on table site_rules is '站点的路径规则。修改站点时按编号或路径对应原有的规则,对应上的原地修改,编号不变;没有对应上的删除';
 comment on column site_rules.id is '主键 ID';
 comment on column site_rules.site_id is '所属站点 ID,删除站点时一起删除';
-comment on column site_rules.position is '在站点中的顺序,从 0 开始';
-comment on column site_rules.path is '匹配的路径,同一站点内不能重复';
+comment on column site_rules.position is '在站点中的顺序,从 0 开始。同一站点内不能重复,提交时才检查,所以可以交换两条规则的顺序';
+comment on column site_rules.path is '匹配的路径,同一站点内不能重复,提交时才检查,所以可以交换两条规则的路径';
 comment on column site_rules.type is '规则类型:PROXY 转发到后端,STATIC 静态文件';
 comment on column site_rules.upstream_id is '转发到的后端 ID,只用于 PROXY,STATIC 时为空';
 comment on column site_rules.websocket is '是否支持 WebSocket,只用于 PROXY,STATIC 时为 false';
@@ -405,3 +405,23 @@ comment on column retained_certificates.removed_at is '域名被移除的时间,
 comment on column retained_certificates.enabled is '是否启用:true 启用,false 停用。预留,程序暂未使用';
 comment on column retained_certificates.created_at is '创建时间';
 comment on column retained_certificates.updated_at is '更新时间';
+
+-- 规则改用稳定的编号。site_rules 的两个唯一约束改为提交时检查,由 manager 启动时的迁移完成,不写在这里:
+-- 本文件每次启动都执行,删除再添加约束会每次都锁表、重建索引。
+
+create table if not exists gateway_migrations
+(
+    id          bigint generated always as identity primary key,
+    version     int         not null unique,
+    description text        not null,
+    enabled     boolean     not null default true,
+    created_at  timestamptz not null default now(),
+    updated_at  timestamptz not null default now()
+);
+comment on table gateway_migrations is 'manager 启动时执行的迁移,每个已完成的步骤一条记录。步骤的修改和这条记录在同一个事务里提交,已有记录的步骤不再执行';
+comment on column gateway_migrations.id is '主键 ID';
+comment on column gateway_migrations.version is '迁移步骤的编号,不能重复,按从小到大的顺序执行';
+comment on column gateway_migrations.description is '迁移步骤的说明';
+comment on column gateway_migrations.enabled is '是否启用:true 启用,false 停用。预留,程序暂未使用';
+comment on column gateway_migrations.created_at is '创建时间,即这个步骤完成的时间';
+comment on column gateway_migrations.updated_at is '更新时间';

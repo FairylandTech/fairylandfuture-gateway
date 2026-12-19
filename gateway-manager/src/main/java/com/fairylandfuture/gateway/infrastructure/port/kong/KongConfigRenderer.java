@@ -50,6 +50,17 @@ class KongConfigRenderer {
     }
 
     /**
+     * 规则的服务名,跳转服务和路由的名称都以它开头。按规则的编号命名,调整顺序、修改路径时不变:
+     * 服务名变了,Kong 会当作新的服务,限流计数清零。
+     */
+    private static String serviceName(SiteDomain site, SiteRule rule) {
+        if (rule.getId() == null) {
+            throw new IllegalStateException("规则还没有保存:站点 " + site.getId() + " 的 " + rule.getPath());
+        }
+        return "site-" + site.getId() + "-r" + rule.getId();
+    }
+
+    /**
      * 站点的密钥都属于这个组,规则只接受自己站点的组。只验证密钥的话,其他站点的密钥也能通过。
      */
     private static String keyGroup(long siteId) {
@@ -95,8 +106,8 @@ class KongConfigRenderer {
             if (site.getDomains().isEmpty()) {
                 continue; // 没有域名的路由会匹配所有请求
             }
-            for (int i = 0; i < site.getRules().size(); i++) {
-                addServices(services, site, i + 1, site.getRules().get(i), secured);
+            for (SiteRule rule : site.getRules()) {
+                addServices(services, site, rule, secured);
             }
         }
         if (!services.isEmpty()) {
@@ -126,8 +137,8 @@ class KongConfigRenderer {
      * 一条规则的服务。路径按完整的路径段匹配:/auth 匹配 /auth 和 /auth/…,不匹配 /authorize。
      * 同一站点里还有只差末尾 / 的规则时,各自只匹配自己的写法。
      */
-    private void addServices(List<Object> services, SiteDomain site, int number, SiteRule rule, Set<String> secured) {
-        String name = "site-" + site.getId() + "-" + number;
+    private void addServices(List<Object> services, SiteDomain site, SiteRule rule, Set<String> secured) {
+        String name = serviceName(site, rule);
         RulePath path = rule.getPath();
         boolean stripped = rule.isStripPrefix() && !path.isRoot();
         List<String> paths = new ArrayList<>();

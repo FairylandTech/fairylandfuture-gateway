@@ -24,6 +24,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import static java.util.stream.Collectors.groupingBy;
@@ -73,9 +74,30 @@ class SiteRepositoryImpl implements SiteRepository {
             case PROXY -> SiteRule.proxy(path, row.getUpstreamId(), row.getUpstreamName(), row.getWebsocket());
             case STATIC -> SiteRule.staticFiles(path, row.getSpaFallback());
         };
-        return rule.withRequireKey(row.getRequireKey()).withReadTimeout(row.getReadTimeout())
+        return rule.withId(row.getId()).withRequireKey(row.getRequireKey()).withReadTimeout(row.getReadTimeout())
                 .withStripPrefix(row.getStripPrefix())
                 .withRateLimit(RateLimit.restore(row.getLimitSecond(), row.getLimitMinute(), row.getLimitHour()));
+    }
+
+    private static SiteRuleDO toRow(long siteId, int position, SiteRule rule) {
+        SiteRuleDO row = new SiteRuleDO();
+        row.setId(rule.getId());
+        row.setSiteId(siteId);
+        row.setPosition(position);
+        row.setPath(rule.getPath().getValue());
+        row.setType(rule.getType());
+        row.setUpstreamId(rule.getUpstreamId());
+        row.setWebsocket(rule.isWebsocket());
+        row.setSpaFallback(rule.isSpaFallback());
+        row.setRequireKey(rule.isRequireKey());
+        row.setReadTimeout(rule.getReadTimeout());
+        row.setStripPrefix(rule.isStripPrefix());
+        if (rule.getRateLimit() != null) {
+            row.setLimitSecond(rule.getRateLimit().getSecond());
+            row.setLimitMinute(rule.getRateLimit().getMinute());
+            row.setLimitHour(rule.getRateLimit().getHour());
+        }
+        return row;
     }
 
     private static List<String> cidrs(List<SiteIpRuleDO> rows, IpRuleAction action) {
@@ -181,20 +203,29 @@ class SiteRepositoryImpl implements SiteRepository {
     public long add(SiteDomain site) {
         SiteDO row = toRow(site);
         sites.insert(row);
-        saveChildren(row.getId(), site);
+        domains.upsertAll(row.getId(), 0, array(site.getDomains()));
+        saveRules(row.getId(), site.getRules());
+        saveIpAccess(row.getId(), site.getIpAccess());
         return row.getId();
     }
 
     @Override
     public void update(SiteDomain site) {
+        long siteId = site.getId();
         sites.updateDefinition(toRow(site));
         // 保留的域名不能先删后加,否则它的证书会被一起删除
         domains.delete(Wrappers.<SiteHostDO>lambdaQuery()
-                .eq(SiteHostDO::getSiteId, site.getId())
+                .eq(SiteHostDO::getSiteId, siteId)
                 .notIn(SiteHostDO::getDomain, values(site.getDomains())));
-        rules.delete(Wrappers.<SiteRuleDO>lambdaQuery().eq(SiteRuleDO::getSiteId, site.getId()));
-        ipRules.delete(Wrappers.<SiteIpRuleDO>lambdaQuery().eq(SiteIpRuleDO::getSiteId, site.getId()));
-        saveChildren(site.getId(), site);
+        domains.upsertAll(siteId, 0, array(site.getDomains()));
+        // 规则也不能先删后加,否则编号会变,Kong 的服务名和限流计数都跟着变
+        List<Long> kept = site.getRules().stream().map(SiteRule::getId).filter(Objects::nonNull).toList();
+        rules.delete(Wrappers.<SiteRuleDO>lambdaQuery()
+                .eq(SiteRuleDO::getSiteId, siteId)
+                .notIn(!kept.isEmpty(), SiteRuleDO::getId, kept));
+        saveRules(siteId, site.getRules());
+        ipRules.delete(Wrappers.<SiteIpRuleDO>lambdaQuery().eq(SiteIpRuleDO::getSiteId, siteId));
+        saveIpAccess(siteId, site.getIpAccess());
     }
 
     @Override
@@ -222,31 +253,24 @@ class SiteRepositoryImpl implements SiteRepository {
         sites.touch(toSiteId);
     }
 
-    private void saveChildren(long siteId, SiteDomain site) {
-        domains.upsertAll(siteId, 0, array(site.getDomains()));
-        for (int i = 0; i < site.getRules().size(); i++) {
-            SiteRule rule = site.getRules().get(i);
-            SiteRuleDO row = new SiteRuleDO();
-            row.setSiteId(siteId);
-            row.setPosition(i);
-            row.setPath(rule.getPath().getValue());
-            row.setType(rule.getType());
-            row.setUpstreamId(rule.getUpstreamId());
-            row.setWebsocket(rule.isWebsocket());
-            row.setSpaFallback(rule.isSpaFallback());
-            row.setRequireKey(rule.isRequireKey());
-            row.setReadTimeout(rule.getReadTimeout());
-            row.setStripPrefix(rule.isStripPrefix());
-            if (rule.getRateLimit() != null) {
-                row.setLimitSecond(rule.getRateLimit().getSecond());
-                row.setLimitMinute(rule.getRateLimit().getMinute());
-                row.setLimitHour(rule.getRateLimit().getHour());
+    /**
+     * 有编号的规则原地修改,没有的新增。交换两条规则的路径或顺序时,唯一约束在提交前才检查。
+     */
+    private void saveRules(long siteId, List<SiteRule> siteRules) {
+        for (int i = 0; i < siteRules.size(); i++) {
+            SiteRuleDO row = toRow(siteId, i, siteRules.get(i));
+            if (row.getId() == null) {
+                rules.insert(row);
+            } else if (rules.updateDefinition(row) != 1) {
+                throw new IllegalStateException("规则 " + row.getId() + " 不属于站点 " + siteId);
             }
-            rules.insert(row);
         }
-        List<String> allow = site.getIpAccess().getAllow();
+    }
+
+    private void saveIpAccess(long siteId, IpAccess access) {
+        List<String> allow = access.getAllow();
         saveIpRules(siteId, IpRuleAction.ALLOW, allow, 0);
-        saveIpRules(siteId, IpRuleAction.DENY, site.getIpAccess().getDeny(), allow.size());
+        saveIpRules(siteId, IpRuleAction.DENY, access.getDeny(), allow.size());
     }
 
     private void saveIpRules(long siteId, IpRuleAction action, List<String> cidrs, int firstPosition) {

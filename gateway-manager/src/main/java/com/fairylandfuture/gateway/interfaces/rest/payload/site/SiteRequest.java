@@ -64,7 +64,8 @@ public class SiteRequest {
     private String externalRef;
     @NotEmpty
     @Size(max = 50)
-    @Schema(description = "转发规则,路径不能重复")
+    @Schema(description = "转发规则,路径不能重复。修改站点时,带 ruleId 的规则按编号对应原有的规则,"
+            + "不带的按完全相同的 path 对应,没有对应上的原有规则会被删除")
     private List<@NotNull @Valid RuleRequest> rules;
 
     public SiteCommand toCommand() {
@@ -80,6 +81,10 @@ public class SiteRequest {
     @Setter
     public static class RuleRequest {
 
+        @Schema(description = "规则的编号,只用于修改站点。填写后保留这条规则的编号,可以同时修改 path、调整顺序。"
+                + "必须是本站点的规则,不能重复。不传时按 path 对应原有的规则,没有对应的作为新规则。新建站点时不能填写",
+                example = "12")
+        private Long ruleId;
         @NotNull
         @Schema(description = "匹配的路径前缀,按完整的路径段匹配:/auth 匹配 /auth 和 /auth/login,不匹配 /authorize。"
                 + "PROXY 规则以 / 结尾时,只匹配它下面的路径。STATIC 规则写不写末尾的 / 结果相同,访问 /docs 时跳转到 /docs/",
@@ -107,7 +112,7 @@ public class SiteRequest {
         private Integer readTimeout;
 
         private RuleCommand toCommand() {
-            return RuleCommand.builder().path(path).type(type).upstream(upstream).websocket(websocket)
+            return RuleCommand.builder().ruleId(ruleId).path(path).type(type).upstream(upstream).websocket(websocket)
                     .spaFallback(spaFallback).requireKey(requireKey)
                     .rateLimit(rateLimit == null ? null : rateLimit.toSetting()).readTimeout(readTimeout)
                     .stripPrefix(stripPrefix).build();

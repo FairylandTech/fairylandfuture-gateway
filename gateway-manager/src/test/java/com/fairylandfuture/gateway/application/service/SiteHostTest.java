@@ -100,7 +100,7 @@ class SiteHostTest extends IntegrationTest {
                 .formatted(result.getResponse().getHeader("X-Trace-Id")));
         assertThat(text(result)).as("不透露占用者").doesNotContain("bob");
         assertThat(domains(1)).containsExactly("a.example.com", "new.example.com", "xn--fsqu00a.xn--fiqs8s");
-        assertThat(kong.config).contains("site-1-1-new.example.com");
+        assertThat(kong.config).contains("site-1-r1-new.example.com");
         assertThat(call(HttpMethod.GET, "/api/v1/audit-logs?limit=1", null)).bodyText()
                 .contains("站点 站点,添加域名 new.example.com、xn--fsqu00a.xn--fiqs8s");
     }
@@ -157,7 +157,7 @@ class SiteHostTest extends IntegrationTest {
         expected.addAll(List.of("a.example.com", "shared.example.com"));
         assertThat(domains(1)).containsExactlyInAnyOrderElementsOf(expected);
         reconcile();
-        assertThat(kong.config).contains("site-1-1-new7.example.com").doesNotContain("old0.example.com");
+        assertThat(kong.config).contains("site-1-r1-new7.example.com").doesNotContain("old0.example.com");
     }
 
     // ---------- 移除 ----------
@@ -180,7 +180,7 @@ class SiteHostTest extends IntegrationTest {
         assertThat(callAs(alice, HttpMethod.GET, "/api/v1/sites/1/certificates", null)).hasStatusOk()
                 .bodyText().contains("\"data\":[]");
         assertThat(add(alice, 1, List.of("a.example.com"))).hasStatusOk().bodyText().contains("added");
-        assertThat(kong.config).contains("site-1-1-a.example.com");
+        assertThat(kong.config).contains("site-1-r1-a.example.com");
     }
 
     // ---------- 移动 ----------
@@ -197,7 +197,7 @@ class SiteHostTest extends IntegrationTest {
                 {"data":{"id":2,"domains":["c.example.com","b.example.com","a.example.com"]}}""");
         assertThat(kong.loads).as("一次生效").isEqualTo(1);
         assertThat(domains(1)).isEmpty();
-        assertThat(kong.config).contains("site-2-1-a.example.com").doesNotContain("site-1-1");
+        assertThat(kong.config).contains("site-2-r2-a.example.com").doesNotContain("site-1-r1");
         worker.runOnce();
         assertThat(acme.issued).as("证书一起保留").isEqualTo(3);
 

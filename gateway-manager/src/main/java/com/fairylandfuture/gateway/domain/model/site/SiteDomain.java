@@ -3,6 +3,8 @@ package com.fairylandfuture.gateway.domain.model.site;
 import com.fairylandfuture.gateway.common.enums.SiteRuleType;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
+import com.fairylandfuture.gateway.domain.model.site.valueobject.RuleMatches;
+import com.fairylandfuture.gateway.domain.model.site.valueobject.RulePath;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteRule;
 import lombok.Builder;
 import lombok.Getter;
@@ -50,6 +52,17 @@ public class SiteDomain {
                 .ipAccess(ipAccess).rules(rules).externalRef(externalRef).enabled(true).build();
     }
 
+    /**
+     * 修改规则前,为提交的每条规则找到对应的原有规则,规则见 {@link RuleMatches}。
+     * ruleIds 与 paths 一一对应,没有编号的为 null。
+     */
+    public RuleMatches matchRules(List<Long> ruleIds, List<RulePath> paths) {
+        return RuleMatches.match(rules, ruleIds, paths);
+    }
+
+    /**
+     * rules 里对应原有规则的,编号是原有规则的编号,其他的为 null。没有对应上的原有规则在保存时删除。
+     */
     public void modify(String name, long ownerId, List<DomainName> domains, boolean forceHttps,
                        IpAccess ipAccess, List<SiteRule> rules, String externalRef) {
         this.name = name;

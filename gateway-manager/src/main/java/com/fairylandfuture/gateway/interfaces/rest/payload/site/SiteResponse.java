@@ -58,6 +58,8 @@ public class SiteResponse {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class RuleResponse {
 
+        @Schema(description = "规则的编号。修改路径、调整顺序时不变,修改站点时用它对应这条规则")
+        private final long ruleId;
         @Schema(description = "匹配的路径前缀")
         private final String path;
         @Schema(description = "PROXY 转发到后端,STATIC 提供已发布的静态文件")
@@ -78,7 +80,7 @@ public class SiteResponse {
         private final Boolean stripPrefix;
 
         static RuleResponse of(RuleResult rule) {
-            return new RuleResponse(rule.getPath(), rule.getType(), rule.getUpstream(),
+            return new RuleResponse(rule.getRuleId(), rule.getPath(), rule.getType(), rule.getUpstream(),
                     rule.getWebsocket(), rule.getSpaFallback(), rule.getRequireKey(),
                     RateLimitPayload.of(rule.getRateLimit()), rule.getReadTimeout(), rule.getStripPrefix());
         }
