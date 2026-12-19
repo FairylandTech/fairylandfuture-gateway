@@ -28,9 +28,9 @@ public class SiteResponse {
     private final List<String> domains;
     @Schema(description = "有证书后是否把 HTTP 跳转到 HTTPS")
     private final boolean forceHttps;
-    @Schema(description = "IP 白名单,为空时不限制")
+    @Schema(description = "旧字段:站点这一层的 IP 白名单覆盖。继承来的和禁用的显示为空,最终结果见插件接口")
     private final List<String> ipAllow;
-    @Schema(description = "IP 黑名单")
+    @Schema(description = "旧字段:站点这一层的 IP 黑名单覆盖。继承来的和禁用的显示为空")
     private final List<String> ipDeny;
     @Schema(description = "转发规则")
     private final List<RuleResponse> rules;
@@ -70,9 +70,9 @@ public class SiteResponse {
         private final Boolean websocket;
         @Schema(description = "找不到文件时是否返回 index.html,只用于 STATIC")
         private final Boolean spaFallback;
-        @Schema(description = "访问时是否需要访问密钥,只用于 PROXY")
+        @Schema(description = "旧字段:规则这一层是否覆盖为需要访问密钥,只用于 PROXY。继承来的显示为 false")
         private final Boolean requireKey;
-        @Schema(description = "限流,没有设置时不返回")
+        @Schema(description = "旧字段:规则这一层的限流覆盖,没有覆盖时不返回")
         private final RateLimitPayload rateLimit;
         @Schema(description = "等待后端返回数据的最长秒数,没有设置时不返回")
         private final Integer readTimeout;

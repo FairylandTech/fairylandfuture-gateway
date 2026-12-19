@@ -15,7 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 启动时按顺序执行还没有完成的迁移步骤。
+ * 启动时按顺序执行还没有完成的迁移步骤,然后执行每次启动都要做的检查。
  * <p>
  * 在全部单例创建之后执行:此时 schema.sql 已经执行完,而管理 API 还没有开始监听,定时任务也还没有开始。
  * 所以迁移完成之前,不会有修改或定时校准向 Kong 下发配置。任何一步失败都会停止启动,Kong 继续使用原来的配置。
@@ -26,6 +26,7 @@ import java.util.List;
 class MigrationRunner implements SmartInitializingSingleton {
 
     private final List<GatewayMigration> migrations;
+    private final List<StartupCheck> checks;
     private final GatewayMigrationMapper records;
     private final ChangeLock lock;
     private final TransactionTemplate transaction;
@@ -44,6 +45,7 @@ class MigrationRunner implements SmartInitializingSingleton {
             }
         }
         ordered.forEach(this::apply);
+        checks.forEach(StartupCheck::check);
     }
 
     /**

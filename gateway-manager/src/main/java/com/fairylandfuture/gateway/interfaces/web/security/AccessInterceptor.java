@@ -31,6 +31,8 @@ class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
     static boolean allowed(String method, String pattern) {
         return switch (pattern) {
             case API + "me", API + "sites", API + "api-keys", API + "api-keys/{keyId}" -> true;
+            // 插件目录和表单定义。全局的插件设置不在这里,只有管理员能访问
+            case API + "plugins", API + "plugins/{name}/schema" -> method.equals("GET") || method.equals("HEAD");
             case API + "upstreams", API + "upstreams/{id}" -> method.equals("GET") || method.equals("HEAD");
             // 这几个接口跨站点查询,由应用层按所有者过滤,普通用户只得到自己站点的。搜索结果里也没有用户
             case API + "overview", API + "certificates", API + "search" ->

@@ -1,18 +1,22 @@
 package com.fairylandfuture.gateway.infrastructure.port.kong;
 
+import com.fairylandfuture.gateway.common.enums.PluginMode;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.IssuedCertificate;
+import com.fairylandfuture.gateway.domain.model.plugin.PluginConfigDomain;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginCatalog;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginSnapshot;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginTarget;
 import com.fairylandfuture.gateway.domain.model.proxy.valueobject.ProxyConfiguration;
 import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.RateLimit;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RulePath;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteAccessKey;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteKeySecret;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteRule;
 import com.fairylandfuture.gateway.domain.model.upstream.UpstreamDomain;
 import com.fairylandfuture.gateway.domain.model.upstream.valueobject.Target;
+import com.fairylandfuture.gateway.domain.service.PluginResolver;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
@@ -47,7 +51,21 @@ class KongConfigRendererTest {
 
     private String render(List<UpstreamDomain> upstreams, List<SiteDomain> sites, List<IssuedCertificate> certificates,
                           AdminHost admin) {
-        return renderer.render(new ProxyConfiguration(upstreams, sites, List.of(), certificates, admin));
+        return render(sites, List.of(), certificates, admin, upstreams);
+    }
+
+    /**
+     * 插件设置先经过 PluginResolver,与实际发布时相同。
+     */
+    private String render(List<SiteDomain> sites, List<SiteAccessKey> keys, List<IssuedCertificate> certificates,
+                          AdminHost admin, List<UpstreamDomain> upstreams, PluginConfigDomain... plugins) {
+        return renderer.render(new ProxyConfiguration(upstreams, sites,
+                new PluginResolver().resolveAll(PluginSnapshot.of(List.of(plugins)), sites), keys, certificates, admin));
+    }
+
+    static PluginConfigDomain override(PluginTarget target, String plugin, Map<String, ?> config) {
+        return PluginConfigDomain.builder().pluginName(plugin).target(target).mode(PluginMode.OVERRIDE)
+                .config(PluginCatalog.get(plugin).parse(target.getScope(), config)).build();
     }
 
     @Test
@@ -180,10 +198,10 @@ class KongConfigRendererTest {
     @ParameterizedTest
     @ValueSource(strings = {"/v1.0/docs", "/v1.0/docs/"})
     void stripsPrefixOfStaticRules(String path) {
-        var site = SiteDomain.builder().id(12L).name("a").ownerId(1).domains(DomainName.parseAll(List.of("example.com")))
-                .ipAccess(IpAccess.parse(List.of("10.0.0.0/8"), null)).forceHttps(true)
-                .rules(numbered(SiteRule.staticFiles(RulePath.parse(path), false))).build();
-        String yaml = render(List.of(), List.of(site), List.of(), NO_ADMIN);
+        var site = site(12, true, List.of("example.com"), SiteRule.staticFiles(RulePath.parse(path), false));
+        String yaml = render(List.of(site), List.of(), List.of(), NO_ADMIN, List.of(),
+                override(PluginTarget.site(12), "ip-restriction", Map.of("allow", List.of("10.0.0.0/8"))),
+                override(PluginTarget.rule(12, 1), "rate-limiting", Map.of("second", 5)));
         assertThat(yaml).contains("""
                 - name: site-12-r1
                   url: http://static:8080/plain/12/
@@ -218,6 +236,7 @@ class KongConfigRendererTest {
                     strip_path: false
                 """);
         assertThat(yaml.split("name: ip-restriction", -1)).as("跳转也受黑白名单限制").hasSize(3);
+        assertThat(yaml.split("name: rate-limiting", -1)).as("跳转不计入限流").hasSize(2);
     }
 
     @Test
@@ -280,7 +299,8 @@ class KongConfigRendererTest {
     void rulesMustBeSavedBeforeRendering() {
         var site = SiteDomain.builder().id(12L).name("a").ownerId(1).domains(DomainName.parseAll(List.of("example.com")))
                 .forceHttps(true).rules(List.of(SiteRule.staticFiles(RulePath.parse("/"), false))).build();
-        assertThatThrownBy(() -> render(List.of(), List.of(site), List.of(), NO_ADMIN))
+        assertThatThrownBy(() -> renderer.render(
+                new ProxyConfiguration(List.of(), List.of(site), Map.of(), List.of(), List.of(), NO_ADMIN)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("规则还没有保存");
     }
 
@@ -327,15 +347,16 @@ class KongConfigRendererTest {
 
     @Test
     void rendersProtection() {
-        var site = SiteDomain.builder().id(12L).name("a").ownerId(1).domains(DomainName.parseAll(List.of("example.com")))
-                .forceHttps(true).ipAccess(IpAccess.parse(List.of("10.0.0.0/8"), List.of("10.0.0.9", "2001:db8::/32")))
-                .rules(numbered(
-                        SiteRule.staticFiles(RulePath.parse("/"), false).withRateLimit(RateLimit.parse(null, 60, null)),
-                        SiteRule.proxy(RulePath.parse("/api/"), 3, "a", false).withRequireKey(true)
-                                .withRateLimit(RateLimit.parse(5, null, 1000)))).build();
+        var site = site(12, true, List.of("example.com"), SiteRule.staticFiles(RulePath.parse("/"), false),
+                SiteRule.proxy(RulePath.parse("/api/"), 3, "a", false));
         var key = new SiteAccessKey(7, 12, new SiteKeySecret("gsk_secret"));
-        String yaml = renderer.render(new ProxyConfiguration(List.of(), List.of(site), List.of(key),
-                List.of(new IssuedCertificate("example.com", "C", "K")), NO_ADMIN));
+        String yaml = render(List.of(site), List.of(key), List.of(new IssuedCertificate("example.com", "C", "K")),
+                NO_ADMIN, List.of(),
+                override(PluginTarget.site(12), "ip-restriction",
+                        Map.of("allow", List.of("10.0.0.0/8"), "deny", List.of("10.0.0.9", "2001:db8::/32"))),
+                override(PluginTarget.rule(12, 1), "rate-limiting", Map.of("minute", 60)),
+                override(PluginTarget.rule(12, 2), "key-auth", Map.of()),
+                override(PluginTarget.rule(12, 2), "rate-limiting", Map.of("second", 5, "hour", 1000)));
 
         assertThat(yaml).contains("""
                     https_redirect_status_code: 308
@@ -393,6 +414,96 @@ class KongConfigRendererTest {
                 """);
         // 证书验证不受黑白名单影响
         assertThat(yaml.substring(yaml.indexOf("acme-challenge"), yaml.indexOf("site-12-r1"))).doesNotContain("plugins");
+    }
+
+    /**
+     * 继承来的访问密钥与规则自己设置的相同:只接受本站点的组,按密钥限流,HTTP 返回 426。
+     * 全局的黑名单合并在站点的前面。全局设置不影响证书验证。
+     */
+    @Test
+    void rendersInheritedPlugins() {
+        var site = site(12, true, List.of("example.com"), SiteRule.proxy(RulePath.parse("/api/"), 3, "a", false),
+                SiteRule.staticFiles(RulePath.parse("/docs"), false));
+        String yaml = render(List.of(site), List.of(), List.of(new IssuedCertificate("example.com", "C", "K")),
+                NO_ADMIN, List.of(),
+                override(PluginTarget.global(), "ip-restriction", Map.of("deny", List.of("198.51.100.0/24"))),
+                override(PluginTarget.global(), "rate-limiting", Map.of("minute", 600)),
+                override(PluginTarget.site(12), "ip-restriction", Map.of("deny", List.of("203.0.113.9"))),
+                override(PluginTarget.site(12), "key-auth", Map.of()));
+        assertThat(yaml).contains("""
+                    https_redirect_status_code: 426
+                    strip_path: false
+                    preserve_host: true
+                  plugins:
+                  - name: ip-restriction
+                    config:
+                      deny:
+                      - 198.51.100.0/24
+                      - 203.0.113.9
+                  - name: key-auth
+                    config:
+                      key_names:
+                      - X-API-Key
+                      key_in_query: false
+                      hide_credentials: true
+                  - name: acl
+                    config:
+                      allow:
+                      - site-12
+                      hide_groups_header: true
+                  - name: rate-limiting
+                    config:
+                      minute: 600
+                      limit_by: consumer
+                      policy: local
+                """);
+        String docs = yaml.substring(yaml.indexOf("- name: site-12-r2\n"), yaml.indexOf("- name: site-12-r2-slash\n"));
+        assertThat(docs).as("静态规则不适用访问密钥").contains("https_redirect_status_code: 308", "limit_by: ip")
+                .doesNotContain("key-auth");
+        String slash = yaml.substring(yaml.indexOf("- name: site-12-r2-slash\n"));
+        assertThat(slash).contains("name: ip-restriction").doesNotContain("rate-limiting");
+        assertThat(yaml.substring(0, yaml.indexOf("- name: site-12-r1"))).doesNotContain("plugins");
+        assertThat(render(List.of(site), List.of(), List.of(), NO_ADMIN, List.of(),
+                override(PluginTarget.site(12), "key-auth", Map.of()))).as("每次相同").isEqualTo(render(List.of(site),
+                List.of(), List.of(), NO_ADMIN, List.of(), override(PluginTarget.site(12), "key-auth", Map.of())));
+    }
+
+    @Test
+    void rendersCorsAndRequestSize() {
+        var site = site(12, false, List.of("example.com"), SiteRule.proxy(RulePath.parse("/"), 3, "a", false));
+        String yaml = render(List.of(site), List.of(), List.of(), NO_ADMIN, List.of(),
+                override(PluginTarget.site(12), "cors", Map.of("origins", List.of("https://app.example.com"),
+                        "methods", List.of("GET", "POST"), "headers", List.of("Authorization", "X-API-Key"),
+                        "exposedHeaders", List.of("X-Trace-Id"), "credentials", true, "maxAge", 600)),
+                override(PluginTarget.global(), "request-size-limiting", Map.of("allowedPayloadSize", 8)),
+                override(PluginTarget.rule(12, 1), "rate-limiting", Map.of("second", 5)));
+        assertThat(yaml).contains("""
+                  plugins:
+                  - name: rate-limiting
+                    config:
+                      second: 5
+                      limit_by: ip
+                      policy: local
+                  - name: cors
+                    config:
+                      origins:
+                      - https://app.example.com
+                      methods:
+                      - GET
+                      - POST
+                      headers:
+                      - Authorization
+                      - X-API-Key
+                      exposed_headers:
+                      - X-Trace-Id
+                      max_age: 600
+                      credentials: true
+                      preflight_continue: false
+                  - name: request-size-limiting
+                    config:
+                      allowed_payload_size: 8
+                      size_unit: megabytes
+                """);
     }
 
     @Test

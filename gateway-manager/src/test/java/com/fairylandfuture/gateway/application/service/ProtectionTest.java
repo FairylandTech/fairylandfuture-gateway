@@ -55,7 +55,7 @@ class ProtectionTest extends IntegrationTest {
                         {"data":{"ipAllow":[],"ipDeny":[],"rules":[{"requireKey":false}]}}""");
 
         assertThat(kong.config).doesNotContain("plugins");
-        assertThat(count("site_ip_rules")).isZero();
+        assertThat(count("plugin_configs")).as("旧字段为空表示恢复继承,删除本层的覆盖").isZero();
     }
 
     @ParameterizedTest

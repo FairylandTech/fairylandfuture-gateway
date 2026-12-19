@@ -1,4 +1,4 @@
--- 表结构版本:5
+-- 表结构版本:6
 -- manager 每次启动都会完整执行一遍本文件,所以每条语句都必须可以重复执行(if not exists 等)。
 -- 修改表结构时不要改已有的建表语句,它们对已有的数据库不起作用。在文件末尾添加新的语句,并把第一行的版本加 1。
 -- 备份和恢复的脚本用第一行的版本判断备份能否恢复。
@@ -300,10 +300,10 @@ alter table site_rules
     add column if not exists limit_second int check (limit_second > 0),
     add column if not exists limit_minute int check (limit_minute > 0),
     add column if not exists limit_hour   int check (limit_hour > 0);
-comment on column site_rules.require_key is '访问时是否必须带上站点的访问密钥,只用于 PROXY,STATIC 时为 false';
-comment on column site_rules.limit_second is '每秒最多的请求数,为空时不限制';
-comment on column site_rules.limit_minute is '每分钟最多的请求数,为空时不限制';
-comment on column site_rules.limit_hour is '每小时最多的请求数,为空时不限制';
+comment on column site_rules.require_key is '0.2.x:访问时是否必须带上站点的访问密钥。0.3.0 起改存在 plugin_configs,不再修改';
+comment on column site_rules.limit_second is '0.2.x:每秒最多的请求数。0.3.0 起改存在 plugin_configs,不再修改';
+comment on column site_rules.limit_minute is '0.2.x:每分钟最多的请求数。0.3.0 起改存在 plugin_configs,不再修改';
+comment on column site_rules.limit_hour is '0.2.x:每小时最多的请求数。0.3.0 起改存在 plugin_configs,不再修改';
 
 create table if not exists site_ip_rules
 (
@@ -317,7 +317,7 @@ create table if not exists site_ip_rules
     updated_at timestamptz not null default now(),
     unique (site_id, position)
 );
-comment on table site_ip_rules is '站点的 IP 黑白名单。修改站点时全部删除并重新添加';
+comment on table site_ip_rules is '0.2.x 的站点 IP 黑白名单。0.3.0 起改存在 plugin_configs,这张表不再修改,以后的版本删除';
 comment on column site_ip_rules.id is '主键 ID';
 comment on column site_ip_rules.site_id is '所属站点 ID,删除站点时一起删除';
 comment on column site_ip_rules.position is '在站点中的顺序,从 0 开始';
@@ -425,3 +425,55 @@ comment on column gateway_migrations.description is '迁移步骤的说明';
 comment on column gateway_migrations.enabled is '是否启用:true 启用,false 停用。预留,程序暂未使用';
 comment on column gateway_migrations.created_at is '创建时间,即这个步骤完成的时间';
 comment on column gateway_migrations.updated_at is '更新时间';
+
+-- 插件配置的继承:全局、站点和规则三层,每层只保存显式的设置。
+-- 已有的 IP 黑白名单、访问密钥和限流由 manager 启动时的迁移转换过来。
+
+-- plugin_configs 用 (site_id, rule_id) 引用规则,保证规则属于这个站点。外键要求被引用的列有不可延迟的唯一索引
+create unique index if not exists site_rules_site_id_id_idx on site_rules (site_id, id);
+
+create table if not exists plugin_configs
+(
+    id          bigint generated always as identity primary key,
+    plugin_name text        not null,
+    scope_type  text        not null,
+    site_id     bigint references sites (id) on delete cascade,
+    rule_id     bigint,
+    mode        text        not null,
+    config      jsonb,
+    enforced    boolean     not null default false,
+    enabled     boolean     not null default true,
+    created_at  timestamptz not null default now(),
+    updated_at  timestamptz not null default now(),
+    constraint plugin_configs_rule_fkey foreign key (site_id, rule_id)
+        references site_rules (site_id, id) on delete cascade,
+    constraint plugin_configs_scope_check check (
+        case scope_type
+            when 'GLOBAL' then site_id is null and rule_id is null
+            when 'SITE' then site_id is not null and rule_id is null and not enforced
+            when 'RULE' then site_id is not null and rule_id is not null and not enforced
+            else false
+            end),
+    constraint plugin_configs_mode_check check (
+        case mode
+            when 'OVERRIDE' then config is not null and jsonb_typeof(config) = 'object'
+            when 'DISABLED' then config is null and scope_type <> 'GLOBAL'
+            else false
+            end)
+);
+create unique index if not exists plugin_configs_global_idx on plugin_configs (plugin_name) where scope_type = 'GLOBAL';
+create unique index if not exists plugin_configs_site_idx on plugin_configs (site_id, plugin_name) where scope_type = 'SITE';
+create unique index if not exists plugin_configs_rule_idx on plugin_configs (site_id, rule_id, plugin_name)
+    where scope_type = 'RULE';
+comment on table plugin_configs is '插件在全局、站点或规则上的显式设置,没有记录表示继承上级。不保存继承来的值和生成的 Kong 配置';
+comment on column plugin_configs.id is '主键 ID';
+comment on column plugin_configs.plugin_name is '插件名,如 rate-limiting。manager 启动时检查是否认识';
+comment on column plugin_configs.scope_type is '层级:GLOBAL 全局,SITE 站点,RULE 规则';
+comment on column plugin_configs.site_id is '站点 ID,全局时为空。删除站点时一起删除';
+comment on column plugin_configs.rule_id is '规则 ID,只用于 RULE。删除规则时一起删除';
+comment on column plugin_configs.mode is '本层的选择:OVERRIDE 使用 config 替换上级的配置,DISABLED 不启用并且不再向上查找。全局只能是 OVERRIDE';
+comment on column plugin_configs.config is '本层填写的配置,JSON 对象。DISABLED 时为空';
+comment on column plugin_configs.enforced is '是否强制下级使用这份配置,只有全局可以为 true';
+comment on column plugin_configs.enabled is '是否启用:true 启用,false 停用。预留,程序暂未使用,不表示插件是否启用';
+comment on column plugin_configs.created_at is '创建时间';
+comment on column plugin_configs.updated_at is '更新时间';

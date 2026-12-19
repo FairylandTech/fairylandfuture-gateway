@@ -1,12 +1,15 @@
 package com.fairylandfuture.gateway.infrastructure.port.kong;
 
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.IssuedCertificate;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.CorsConfig;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RateLimit;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RequestSizeConfig;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RulePlugins;
 import com.fairylandfuture.gateway.domain.model.proxy.valueobject.ProxyConfiguration;
 import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.RateLimit;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RulePath;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteAccessKey;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteRule;
@@ -107,7 +110,7 @@ class KongConfigRenderer {
                 continue; // 没有域名的路由会匹配所有请求
             }
             for (SiteRule rule : site.getRules()) {
-                addServices(services, site, rule, secured);
+                addServices(services, site, rule, configuration.pluginsOf(rule), secured);
             }
         }
         if (!services.isEmpty()) {
@@ -137,7 +140,8 @@ class KongConfigRenderer {
      * 一条规则的服务。路径按完整的路径段匹配:/auth 匹配 /auth 和 /auth/…,不匹配 /authorize。
      * 同一站点里还有只差末尾 / 的规则时,各自只匹配自己的写法。
      */
-    private void addServices(List<Object> services, SiteDomain site, SiteRule rule, Set<String> secured) {
+    private void addServices(List<Object> services, SiteDomain site, SiteRule rule, RulePlugins plugins,
+                             Set<String> secured) {
         String name = serviceName(site, rule);
         RulePath path = rule.getPath();
         boolean stripped = rule.isStripPrefix() && !path.isRoot();
@@ -149,11 +153,11 @@ class KongConfigRenderer {
             paths.add(path.withSlash().getValue());
         }
         if (!paths.isEmpty()) {
-            services.add(service(name, site, rule, paths, stripped, secured));
+            services.add(service(name, site, rule, plugins, paths, stripped, secured));
         }
         // 没有末尾的 / 时,网页里的相对地址会指向上一级,所以先跳转
         if (stripped && (!path.endsWithSlash() || !hasRule(site, path.withoutSlash()))) {
-            services.add(slashRedirect(name + "-slash", site, rule, secured));
+            services.add(slashRedirect(name + "-slash", site, rule, plugins, secured));
         }
     }
 
@@ -170,23 +174,25 @@ class KongConfigRenderer {
 
     /**
      * 把 /docs 跳转到 /docs/。由 deploy 下各目录的 nginx/default.conf 生成跳转的响应。
+     * 只使用规则最终的 IP 黑白名单,其他插件不用:跳转不计入限流,也不需要跨域和大小限制。
      */
-    private Map<String, Object> slashRedirect(String name, SiteDomain site, SiteRule rule, Set<String> secured) {
+    private Map<String, Object> slashRedirect(String name, SiteDomain site, SiteRule rule, RulePlugins plugins,
+                                              Set<String> secured) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("name", name);
         map.put("url", "http://static:8080/slash");
         map.put("connect_timeout", CONNECT_TIMEOUT);
         map.put("read_timeout", TIMEOUT);
         map.put("write_timeout", TIMEOUT);
-        map.put("routes", routes(name, site, rule, List.of(exactly(rule.getPath())), false, secured));
-        if (!site.getIpAccess().isUnrestricted()) {
-            map.put("plugins", List.of(ipRestriction(site.getIpAccess())));
+        map.put("routes", routes(name, site, plugins, List.of(exactly(rule.getPath())), false, secured));
+        if (!plugins.ipAccess().isUnrestricted()) {
+            map.put("plugins", List.of(ipRestriction(plugins.ipAccess())));
         }
         return map;
     }
 
-    private Map<String, Object> service(String name, SiteDomain site, SiteRule rule, List<String> paths,
-                                        boolean stripped, Set<String> secured) {
+    private Map<String, Object> service(String name, SiteDomain site, SiteRule rule, RulePlugins rulePlugins,
+                                        List<String> paths, boolean stripped, Set<String> secured) {
         int timeout = rule.isWebsocket() ? WEBSOCKET_TIMEOUT : TIMEOUT;
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("name", name);
@@ -206,8 +212,8 @@ class KongConfigRenderer {
         map.put("connect_timeout", CONNECT_TIMEOUT);
         map.put("read_timeout", rule.getReadTimeout() == null ? timeout : rule.getReadTimeout() * 1000);
         map.put("write_timeout", timeout);
-        map.put("routes", routes(name, site, rule, paths, stripped, secured));
-        List<Object> plugins = plugins(site, rule);
+        map.put("routes", routes(name, site, rulePlugins, paths, stripped, secured));
+        List<Object> plugins = plugins(site, rulePlugins);
         if (!plugins.isEmpty()) {
             map.put("plugins", plugins);
         }
@@ -217,24 +223,28 @@ class KongConfigRenderer {
     /**
      * 每个域名单独一条路由:同一站点里可能有的域名已有证书,有的还没有。
      */
-    private List<Object> routes(String serviceName, SiteDomain site, SiteRule rule, List<String> paths,
+    private List<Object> routes(String serviceName, SiteDomain site, RulePlugins plugins, List<String> paths,
                                 boolean stripped, Set<String> secured) {
         List<Object> routes = new ArrayList<>();
         for (DomainName name : site.getDomains()) {
             String domain = name.getValue();
             boolean httpsOnly = site.isForceHttps() && secured.contains(domain);
             // 每次复制一份,原因见 ipRestriction
-            routes.add(route(serviceName, domain, rule, new ArrayList<>(paths), stripped, httpsOnly));
+            routes.add(route(serviceName, domain, plugins.requiresKey(), new ArrayList<>(paths), stripped, httpsOnly));
         }
         return routes;
     }
 
-    private List<Object> plugins(SiteDomain site, SiteRule rule) {
+    /**
+     * 规则最终生效的插件。顺序固定,不代表 Kong 的执行顺序,同名插件只有一个。
+     * 继承来的访问密钥与规则自己设置的完全相同:只接受本站点的密钥,没有密钥时也不关闭鉴权。
+     */
+    private List<Object> plugins(SiteDomain site, RulePlugins rulePlugins) {
         List<Object> plugins = new ArrayList<>();
-        if (!site.getIpAccess().isUnrestricted()) {
-            plugins.add(ipRestriction(site.getIpAccess()));
+        if (!rulePlugins.ipAccess().isUnrestricted()) {
+            plugins.add(ipRestriction(rulePlugins.ipAccess()));
         }
-        if (rule.isRequireKey()) {
+        if (rulePlugins.requiresKey()) {
             Map<String, Object> config = new LinkedHashMap<>();
             config.put("key_names", List.of(KEY_HEADER));
             config.put("key_in_query", false); // 网址会进入各种日志
@@ -245,8 +255,14 @@ class KongConfigRenderer {
             config.put("hide_groups_header", true);
             plugins.add(plugin("acl", config));
         }
-        if (rule.getRateLimit() != null) {
-            plugins.add(rateLimiting(rule.getRateLimit(), rule.isRequireKey()));
+        if (rulePlugins.rateLimit() != null) {
+            plugins.add(rateLimiting(rulePlugins.rateLimit(), rulePlugins.requiresKey()));
+        }
+        if (rulePlugins.cors() != null) {
+            plugins.add(cors(rulePlugins.cors()));
+        }
+        if (rulePlugins.requestSize() != null) {
+            plugins.add(requestSize(rulePlugins.requestSize()));
         }
         return plugins;
     }
@@ -283,6 +299,37 @@ class KongConfigRenderer {
     }
 
     /**
+     * 预检请求由 Kong 直接应答(preflight_continue 为 false),不转给后端。cors 先于 key-auth 执行,
+     * 所以预检请求不需要访问密钥。
+     */
+    private Map<String, Object> cors(CorsConfig cors) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("origins", new ArrayList<>(cors.getOrigins()));
+        if (cors.getMethods() != null) {
+            config.put("methods", new ArrayList<>(cors.getMethods()));
+        }
+        if (cors.getHeaders() != null) {
+            config.put("headers", new ArrayList<>(cors.getHeaders()));
+        }
+        if (cors.getExposedHeaders() != null) {
+            config.put("exposed_headers", new ArrayList<>(cors.getExposedHeaders()));
+        }
+        if (cors.getMaxAge() != null) {
+            config.put("max_age", cors.getMaxAge());
+        }
+        config.put("credentials", cors.allowsCredentials());
+        config.put("preflight_continue", false);
+        return plugin("cors", config);
+    }
+
+    private Map<String, Object> requestSize(RequestSizeConfig size) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("allowed_payload_size", size.getAllowedPayloadSize());
+        config.put("size_unit", size.unit());
+        return plugin("request-size-limiting", config);
+    }
+
+    /**
      * 每个访问密钥对应一个 Kong 的 consumer。
      */
     private Map<String, Object> consumer(SiteAccessKey key) {
@@ -293,7 +340,7 @@ class KongConfigRenderer {
         return map;
     }
 
-    private Map<String, Object> route(String serviceName, String domain, SiteRule rule, List<String> paths,
+    private Map<String, Object> route(String serviceName, String domain, boolean requiresKey, List<String> paths,
                                       boolean stripped, boolean httpsOnly) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("name", serviceName + "-" + domain);
@@ -302,7 +349,7 @@ class KongConfigRenderer {
         if (httpsOnly) {
             map.put("protocols", List.of("https"));
             // 需要密钥时不跳转:误用 HTTP 的话,密钥已经明文发出,应该让调用方直接报错
-            map.put("https_redirect_status_code", rule.isRequireKey() ? 426 : 308);
+            map.put("https_redirect_status_code", requiresKey ? 426 : 308);
         } else {
             map.put("protocols", List.of("http", "https"));
         }

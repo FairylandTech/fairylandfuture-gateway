@@ -12,13 +12,17 @@ import com.fairylandfuture.gateway.common.exception.DomainException;
 import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.RateLimit;
+import com.fairylandfuture.gateway.domain.model.plugin.PluginConfigDomain;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.IpRestrictionConfig;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.KeyAuthConfig;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginTarget;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RateLimit;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RuleMatches;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RulePath;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteRule;
 import com.fairylandfuture.gateway.domain.port.ReleaseStorage;
 import com.fairylandfuture.gateway.domain.repository.CertificateRepository;
+import com.fairylandfuture.gateway.domain.repository.PluginRepository;
 import com.fairylandfuture.gateway.domain.repository.SiteRepository;
 import com.fairylandfuture.gateway.domain.repository.UpstreamRepository;
 import com.fairylandfuture.gateway.domain.repository.UserRepository;
@@ -33,6 +37,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toMap;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -45,6 +52,8 @@ public class SiteServiceApplication {
     private final ConfigPublisher publisher;
     private final AdminHost adminDomain;
     private final CertificateRepository certificates;
+    private final PluginRepository plugins;
+    private final PluginSettings pluginSettings;
     private final DomainQuota quota;
     private final CertificateRetention retention;
     private final AuditNotes audit;
@@ -55,6 +64,58 @@ public class SiteServiceApplication {
 
     private static List<Long> ruleIds(SiteCommand command) {
         return command.getRules().stream().map(RuleCommand::getRuleId).toList();
+    }
+
+    /**
+     * 是否用了 0.2.x 的访问控制字段。
+     */
+    private static boolean usesLegacyFields(SiteCommand command) {
+        return command.getIpAllow() != null || command.getIpDeny() != null || command.getRules().stream()
+                .anyMatch(rule -> rule.getRequireKey() != null || rule.getRateLimit() != null);
+    }
+
+    private static boolean hasInitialPlugins(Map<String, ?> initialPlugins) {
+        return initialPlugins != null && !initialPlugins.isEmpty();
+    }
+
+    private static boolean usesInitialPlugins(SiteCommand command) {
+        return hasInitialPlugins(command.getInitialPlugins())
+                || command.getRules().stream().anyMatch(rule -> hasInitialPlugins(rule.getInitialPlugins()));
+    }
+
+    /**
+     * 旧的访问控制字段表示本层的覆盖,新页面用插件接口和 initialPlugins,两种方式不能混用。
+     */
+    private static void checkPluginFields(SiteCommand command, boolean creating) {
+        if (usesLegacyFields(command) && (usesInitialPlugins(command) || command.isPreservePlugins())) {
+            throw DomainException.invalid("ipAllow、ipDeny、requireKey、rateLimit 不能与 initialPlugins 或 preservePlugins "
+                    + "一起使用,请改用插件接口");
+        }
+        if (creating) {
+            return;
+        }
+        if (hasInitialPlugins(command.getInitialPlugins())) {
+            throw DomainException.invalid("已有的站点不能使用 initialPlugins,站点的插件请用插件接口设置");
+        }
+        if (usesInitialPlugins(command) && !command.isPreservePlugins()) {
+            throw DomainException.invalid("修改站点时使用 initialPlugins,要同时传 preservePlugins: true");
+        }
+    }
+
+    /**
+     * initialPlugins 只能用在对应后确定为新增的规则上。
+     */
+    private static void checkInitialOnNewRules(SiteCommand command, RuleMatches matches) {
+        for (int i = 0; i < command.getRules().size(); i++) {
+            int index = i;
+            if (hasInitialPlugins(command.getRules().get(i).getInitialPlugins())) {
+                matches.get(i).ifPresent(rule -> {
+                    throw DomainException.invalid(ErrorCode.VALIDATION_FAILED, "规则 " + rule.getId()
+                            + " 已经存在,不能使用 initialPlugins,请用插件接口设置", Map.of("ruleId", rule.getId(),
+                            "index", index));
+                });
+            }
+        }
     }
 
     /**
@@ -69,13 +130,21 @@ public class SiteServiceApplication {
      * 普通用户只读取自己的站点,不读取别人站点的域名和规则。
      */
     public List<SiteResult> list(CurrentUser caller, String externalRef) {
+        Map<Long, List<PluginConfigDomain>> pluginsBySite = (caller.isAdmin()
+                ? plugins.findAll() : plugins.findByOwner(caller.getUserId())).stream()
+                .filter(config -> config.getTarget().getSiteId() != null)
+                .collect(groupingBy(config -> config.getTarget().getSiteId()));
         return (caller.isAdmin() ? sites.findAll() : sites.findByOwner(caller.getUserId())).stream()
                 .filter(site -> externalRef == null || externalRef.equals(site.getExternalRef()))
-                .map(SiteResult::of).toList();
+                .map(site -> SiteResult.of(site, pluginsBySite.getOrDefault(site.getId(), List.of()))).toList();
     }
 
     public SiteResult get(long id) {
-        return SiteResult.of(find(id));
+        return result(find(id));
+    }
+
+    private SiteResult result(SiteDomain site) {
+        return SiteResult.of(site, plugins.findBySite(site.getId()));
     }
 
     private SiteDomain find(long id) {
@@ -92,7 +161,9 @@ public class SiteServiceApplication {
         if (ruleIds(command).stream().anyMatch(Objects::nonNull)) {
             throw DomainException.invalid("新建站点时不能指定 ruleId,规则的编号由网关分配");
         }
-        IpAccess ipAccess = IpAccess.parse(command.getIpAllow(), command.getIpDeny());
+        checkPluginFields(command, true);
+        IpRestrictionConfig legacyIp = IpRestrictionConfig.legacy(command.getIpAllow(), command.getIpDeny());
+        List<RateLimit> legacyLimits = legacyLimits(command);
         String externalRef = normalize(command.getExternalRef());
         quota.check(domains.size());
         SiteDomain created = publisher.change(() -> {
@@ -101,38 +172,92 @@ public class SiteServiceApplication {
             checkExternalRef(ownerId, externalRef, null);
             checkAvailable(domains, null);
             RuleMatches matches = RuleMatches.match(List.of(), ruleIds(command), paths);
-            long id = sites.add(SiteDomain.create(command.getName(), ownerId, domains, command.isForceHttps(), ipAccess,
+            long id = sites.add(SiteDomain.create(command.getName(), ownerId, domains, command.isForceHttps(),
                     toRules(command, paths, matches), externalRef));
+            SiteDomain site = find(id);
+            // 用数据库分配的编号保存插件,和站点一起下发:新路径第一次生效时就带着指定的保护
+            if (usesInitialPlugins(command)) {
+                pluginSettings.saveInitial(caller, PluginTarget.site(id), null, command.getInitialPlugins());
+                for (int i = 0; i < site.getRules().size(); i++) {
+                    SiteRule rule = site.getRules().get(i);
+                    pluginSettings.saveInitial(caller, PluginTarget.rule(id, rule.getId()), rule.getType(),
+                            command.getRules().get(i).getInitialPlugins());
+                }
+            } else {
+                saveLegacy(site, command, legacyIp, legacyLimits);
+            }
             certificates.reuseRetained(id, retention.cutoff());
-            return noted(find(id));
+            return noted(site);
         });
         log.info("站点 {} 已创建,域名 {},所有者 {}", created.getId(), DomainName.summarize(created.getDomains()), created.getOwnerName());
-        return SiteResult.of(created);
+        return result(created);
     }
 
     public SiteResult update(CurrentUser caller, long id, SiteCommand command) {
         List<DomainName> domains = DomainName.parseAll(command.getDomains());
         List<RulePath> paths = parsePaths(command);
-        IpAccess ipAccess = IpAccess.parse(command.getIpAllow(), command.getIpDeny());
+        checkPluginFields(command, false);
+        IpRestrictionConfig legacyIp = IpRestrictionConfig.legacy(command.getIpAllow(), command.getIpDeny());
+        List<RateLimit> legacyLimits = legacyLimits(command);
         quota.check(domains.size());
         SiteDomain updated = publisher.change(() -> {
             SiteDomain site = find(id);
             // 在锁里对应:读到的原有规则不会被其他修改改变
             RuleMatches matches = site.matchRules(ruleIds(command), paths);
+            checkInitialOnNewRules(command, matches);
+            Map<Long, SiteRuleType> previousTypes = site.getRules().stream()
+                    .collect(toMap(SiteRule::getId, SiteRule::getType));
             long ownerId = resolveOwner(caller, command.getOwner(), site.getOwnerId());
             checkAvailable(domains, id);
             String externalRef = command.getExternalRef() == null
                     ? site.getExternalRef() : normalize(command.getExternalRef());
             checkExternalRef(ownerId, externalRef, id);
             certificates.retain(site.getDomains().stream().filter(domain -> !domains.contains(domain)).toList());
-            site.modify(command.getName(), ownerId, domains, command.isForceHttps(), ipAccess,
+            site.modify(command.getName(), ownerId, domains, command.isForceHttps(),
                     toRules(command, paths, matches), externalRef);
             sites.update(site);
+            SiteDomain saved = find(id);
+            if (command.isPreservePlugins()) {
+                // 保留站点和原有规则的插件,只为新增的规则保存 initialPlugins
+                for (int i = 0; i < saved.getRules().size(); i++) {
+                    if (matches.get(i).isEmpty()) {
+                        SiteRule rule = saved.getRules().get(i);
+                        pluginSettings.saveInitial(caller, PluginTarget.rule(id, rule.getId()), rule.getType(),
+                                command.getRules().get(i).getInitialPlugins());
+                    }
+                }
+            } else {
+                saveLegacy(saved, command, legacyIp, legacyLimits);
+            }
+            for (SiteRule rule : saved.getRules()) {
+                SiteRuleType previous = previousTypes.get(rule.getId());
+                if (previous != null && previous != rule.getType()) {
+                    pluginSettings.checkApplicable(id, rule);
+                }
+            }
             certificates.reuseRetained(id, retention.cutoff());
-            return noted(find(id));
+            return noted(saved);
         });
         log.info("站点 {} 已修改,域名 {},所有者 {}", id, DomainName.summarize(updated.getDomains()), updated.getOwnerName());
-        return SiteResult.of(updated);
+        return result(updated);
+    }
+
+    private List<RateLimit> legacyLimits(SiteCommand command) {
+        return command.getRules().stream().map(rule -> toRateLimit(rule.getRateLimit())).toList();
+    }
+
+    /**
+     * 0.2.x 的调用方按原来的全量语义保存这三项:站点的 IP 名单、规则的访问密钥和限流。
+     * 它们只表示本层的覆盖:有值时覆盖,没有值时恢复继承,已有的禁用不变。其他插件和其他层级不受影响。
+     */
+    private void saveLegacy(SiteDomain site, SiteCommand command, IpRestrictionConfig ip, List<RateLimit> limits) {
+        pluginSettings.replaceLegacy(PluginTarget.site(site.getId()), IpRestrictionConfig.NAME, ip);
+        for (int i = 0; i < site.getRules().size(); i++) {
+            PluginTarget target = PluginTarget.rule(site.getId(), site.getRules().get(i).getId());
+            pluginSettings.replaceLegacy(target, KeyAuthConfig.NAME,
+                    Boolean.TRUE.equals(command.getRules().get(i).getRequireKey()) ? KeyAuthConfig.INSTANCE : null);
+            pluginSettings.replaceLegacy(target, RateLimit.NAME, limits.get(i));
+        }
     }
 
     public void delete(long id) {
@@ -189,7 +314,6 @@ public class SiteServiceApplication {
             RuleCommand rule = command.getRules().get(i);
             SiteRule previous = matches.get(i).orElse(null);
             rules.add(toRule(rule, paths.get(i), previous, matches)
-                    .withRateLimit(toRateLimit(rule.getRateLimit()))
                     .withId(previous == null ? null : previous.getId()));
         }
         return rules;
@@ -208,7 +332,6 @@ public class SiteServiceApplication {
                         .orElseThrow(() -> DomainException.invalid(ErrorCode.UPSTREAM_NOT_FOUND,
                                 "后端不存在:" + rule.getUpstream(), Map.of("upstream", rule.getUpstream())));
                 yield SiteRule.proxy(path, upstreamId, rule.getUpstream(), Boolean.TRUE.equals(rule.getWebsocket()))
-                        .withRequireKey(Boolean.TRUE.equals(rule.getRequireKey()))
                         .withReadTimeout(rule.getReadTimeout());
             }
             case STATIC -> {

@@ -331,24 +331,15 @@ Kong 把请求转发给后端后,默认最多等待 60 秒。后端需要更长�
 
 ## 访问控制
 
-IP 黑白名单设在站点上,限流和密钥鉴权设在每条规则上,都可以不填:
+IP 黑白名单、访问密钥、限流、跨域和请求大小限制都是插件,可以设置在三层:
 
-```text
-POST /api/v1/sites
-{
-  "name": "订单接口",
-  "domains": ["api.example.com"],
-  "ipAllow": ["203.0.113.0/24", "2001:db8::/32"],
-  "ipDeny": ["203.0.113.9"],
-  "rules": [
-    { "path": "/",     "type": "STATIC" },
-    { "path": "/api/", "type": "PROXY", "upstream": "order-api",
-      "requireKey": true, "rateLimit": { "second": 10, "minute": 300 } }
-  ]
-}
-```
+| 层级 | 谁能设置 | 作用范围 |
+|------|----------|----------|
+| 全局 | 管理员 | 这套网关的全部业务站点。不影响管理 API、API 文档和证书验证 |
+| 站点 | 管理员、站点所有者 | 站点的全部规则 |
+| 规则 | 管理员、站点所有者 | 这一条规则 |
 
-修改站点时要提交全部内容。**没有传的访问控制设置会被取消**,不是保持不变。只有 `owner`、`externalRef` 和 `stripPrefix` 不传时保持不变。
+规则继承站点,站点继承全局,每个插件单独计算。规则之间没有继承关系:`/api/orders` 不继承 `/api`,两条规则都直接继承站点。插件不适用于规则的类型时(例如访问密钥只用于 `PROXY`),上级的设置对这条规则不起作用。
 
 访客的请求被拒绝时,由 Kong 直接返回:
 
@@ -356,26 +347,137 @@ POST /api/v1/sites
 |--------|------------------------------------------------------------------|
 | `401`  | 没有带访问密钥,或密钥不正确                                      |
 | `403`  | IP 不允许访问,或访问密钥属于其他站点                             |
+| `413`  | 请求体超过大小限制                                               |
 | `426`  | 用 HTTP 访问需要密钥的规则。不会跳转,密钥已经明文发出,应立即更换 |
 | `429`  | 超过限流次数                                                     |
 
+### 继承
+
+每一层对一个插件有三种选择:
+
+| 选择 | 保存的内容 | 效果 |
+|------|------------|------|
+| 继承 `INHERIT` | 没有记录 | 使用上级的设置。全局也没有设置时不启用 |
+| 覆盖 `OVERRIDE` | 完整的配置 | 替换上级的配置,不合并字段 |
+| 禁用 `DISABLED` | 禁用记录 | 不启用,也不再向上查找。下级仍然可以覆盖 |
+
+全局只能覆盖或删除,不能禁用。例如全局限流每秒 100 次、每分钟 3000 次,站点只设置每秒 50 次:
+
+| 规则 | 规则的设置 | 最终结果 | 来源 |
+|------|------------|----------|------|
+| `/api/` | 覆盖为每秒 10 次 | 每秒 10 次,不限每分钟 | `RULE` |
+| `/orders/` | 继承 | 每秒 50 次,不限每分钟 | `SITE` |
+| `/public/` | 禁用 | 不限流 | `RULE` |
+
+删除站点的限流后,只有 `/orders/` 变为每秒 100 次、每分钟 3000 次。
+
+管理员可以在全局设置上加 `"enforced": true` 强制下级使用这份配置,即使下级原来更严格。下级的设置保留,查询时标为 `overriddenByEnforced`,解除强制后恢复。IP 黑白名单的强制只针对全局黑名单,见下文。
+
+### 设置插件
+
+`{scope}` 是 `global`、`sites/{siteId}` 或 `sites/{siteId}/rules/{ruleId}`:
+
+| 方法和路径 | 作用 |
+|------------|------|
+| `GET /api/v1/plugins`、`GET /api/v1/plugins/{name}/schema` | 可以使用的插件,以及配置的字段、取值范围和默认值 |
+| `GET /api/v1/{scope}/plugins` | 这一层的设置,不包括继承来的 |
+| `PUT /api/v1/{scope}/plugins/{name}` | 完整替换这一层的一个插件 |
+| `DELETE /api/v1/{scope}/plugins/{name}` | 删除这一层的设置,恢复继承;全局表示取消默认值 |
+| `GET /api/v1/sites/{siteId}/rules/{ruleId}/plugins/effective` | 规则最终生效的结果和来源 |
+| `POST /api/v1/{scope}/plugins/{name}/preview` | 预览变化,不保存 |
+
+```text
+PUT /api/v1/sites/1/plugins/rate-limiting
+{ "mode": "OVERRIDE", "config": { "second": 50 } }
+
+PUT /api/v1/sites/1/rules/2/plugins/rate-limiting
+{ "mode": "DISABLED" }
+```
+
+- `config` 只能填写插件的字段,不认识的字段和显式的 `null` 返回 `422`,`details` 里有 `plugin` 和 `field`。
+- 提交与原来完全相同的设置时不重新下发;删除不存在的设置返回 `204`,也不下发。即使最终结果相同,从继承改为覆盖仍然会保存。
+- `effective` 按数据库里的设置计算,不代表 Kong 的实时状态,是否已同步见系统状态。它还给出 `rateLimitBy`(限流按 `KEY` 还是 `IP` 计数)和 `httpRedirectStatus`(域名有证书时用 HTTP 访问得到 `426` 还是 `308`)。
+
+对同一规则删除禁用后,`GET /api/v1/sites/1/rules/2/plugins/effective` 的 `data.plugins` 里限流是:
+
+```json
+{ "name": "rate-limiting", "mode": "INHERIT", "enabled": true, "source": "SITE", "enforced": false,
+  "config": { "second": 50 } }
+```
+
+`mode` 是规则自己的选择,`enabled` 是最终是否启用,`source` 是生效的配置来自哪一层,各层都没有设置时为 `NONE`。
+
+### 新建站点时一起设置
+
+新建站点时,可以在站点和每条规则上用 `initialPlugins` 设置插件,与站点一起保存、一起下发:新路径第一次生效时就带着保护,不会先公开再补上。
+
+```text
+POST /api/v1/sites
+{
+  "name": "订单接口",
+  "domains": ["api.example.com"],
+  "initialPlugins": {
+    "ip-restriction": { "mode": "OVERRIDE", "config": { "allow": ["203.0.113.0/24"] } }
+  },
+  "rules": [
+    { "path": "/private/", "type": "PROXY", "upstream": "order-api",
+      "initialPlugins": { "key-auth": { "mode": "OVERRIDE", "config": {} } } }
+  ]
+}
+```
+
+- 值与 `PUT` 插件的请求体相同,只接受 `OVERRIDE` 和 `DISABLED`,没有列出的插件继承上级。任何一项无效时,站点不会创建,也不会下发。
+- 修改站点时传 `"preservePlugins": true`,站点和原有规则的插件保持不变,只有[对应后确定为新增](#规则编号)的规则可以带 `initialPlugins`。管理页面修改站点时应该这样做。
+- 给已有的站点或规则传 `initialPlugins`、修改站点时传了 `initialPlugins` 却没有 `preservePlugins`,都返回 `422`。删除规则会一起删除它的插件设置。
+- 规则改了类型后,它这一层的插件不再适用时(例如有访问密钥的规则改为 `STATIC`)返回 `409`,先删除那项设置。
+
+### 预览
+
+```text
+POST /api/v1/global/plugins/rate-limiting/preview
+{ "mode": "OVERRIDE", "config": { "second": 100 }, "enforced": true }
+```
+
+请求体与设置相同,另外可以传 `{"mode":"INHERIT"}` 模拟删除。返回受影响的站点数 `affectedSiteCount`、规则数 `affectedRuleCount`、限制被放宽的规则数 `relaxedRuleCount` 和需要人工核对的规则数 `reviewRuleCount`;`changes` 最多列出 20 条规则的前后对比,放宽的在前,没有列全时 `truncated` 为 `true`。
+
+- 关闭鉴权、关闭或提高限流、移除黑名单地址、增加白名单地址、允许新的跨域来源、提高请求大小上限,都算放宽。
+- 白名单或黑名单同时有增加和删除时,网段之间可能互相包含,算作需要核对。
+- 预览不加锁,保存时会重新校验。预览的结果不代表已经生效。
+
+### 旧的访问控制字段
+
+0.2.x 的站点字段 `ipAllow`、`ipDeny` 和规则字段 `requireKey`、`rateLimit` 仍然可以用,但它们只表示**对应那一层的覆盖**:
+
+- 查询站点时,只显示站点这一层的 IP 名单、规则这一层的访问密钥和限流。继承来的和禁用的都显示为空、`false` 或不返回。所以原样提交回来不会把继承变成覆盖。
+- 没有使用 `initialPlugins` 和 `preservePlugins` 时,修改站点按原来的全量语义处理这三项:有值时保存为覆盖,为空或没有传时删除这一层的覆盖、恢复继承,已有的禁用不变。其他插件和其他层级不受影响。
+- 设置了全局默认值后,清空旧字段只是恢复继承,不等于关闭。依赖旧字段判断访问权限的调用方,要改为查询 `effective`。关闭某一层只能用插件接口的 `DISABLED`。
+- 旧字段不能与 `initialPlugins`、`preservePlugins` 一起使用,否则返回 `422`。
+
 ### IP 黑白名单
 
-- 填写 IP 或网段,支持 IPv4 和 IPv6,每个名单最多 200 个。
-- `ipAllow` 不为空时,只有名单里的 IP 可以访问。同时在两个名单里的 IP 不能访问。
+插件名 `ip-restriction`,配置是 `allow` 和 `deny` 两个名单,填写 IP 或网段,支持 IPv4 和 IPv6。
+
+- 每一层每个名单最多 200 项。全局只能设置不为空的 `deny`。
+- `allow` 取最近一层填写了 `allow` 的设置:不填表示沿用上级的白名单,`[]` 表示清除上级的白名单。遇到禁用时没有白名单。
+- `deny` 按全局、站点、规则的顺序合并,遇到禁用时停止,重复的地址只保留一次。全局黑名单强制时,即使规则禁用也保留它。
+- `allow` 不为空时,只有名单里的 IP 可以访问。同时在两个名单里的 IP 不能访问。
+- 普通用户查询生效结果和预览时,看不到全局黑名单的地址,只有条数 `globalDenyCount`。
 - 判断的是直接连接 Kong 的 IP。网关前面还有 CDN 或其他代理时,看到的是代理的 IP,不要使用这个功能。
-- 不影响证书签发。
+- 不影响证书签发。补斜杠的跳转(`/docs` 到 `/docs/`)也受规则最终的名单限制。
 
 ### 限流
 
-- `second`、`minute`、`hour` 至少设置一个,较长时间的次数不能小于较短时间的。
-- 每条规则单独计数。`requireKey` 为 `true` 的规则按访问密钥计数,其他规则按访客 IP 计数,同样不适合放在 CDN 后面使用。
+插件名 `rate-limiting`,配置是 `second`、`minute`、`hour`。
+
+- 至少设置一个,较长时间的次数不能小于较短时间的。
+- 每条规则单独计数,同一条规则的多个域名共用计数。规则最终需要访问密钥时按密钥计数,否则按访客 IP 计数,同样不适合放在 CDN 后面使用。
 - 计数保存在 Kong 的内存里,重启 Kong 后清零。修改站点时,保留[编号](#规则编号)的规则不会因为改名而清零。
+- 全局限流也作用于静态规则。单页应用打开首页时一次加载很多文件,设置过低会返回 `429`。
 - 响应头 `RateLimit-Limit`、`RateLimit-Remaining` 和 `RateLimit-Reset` 是剩余次数等信息。
 
 ### 访问密钥
 
-`requireKey` 只用于 `PROXY` 规则。为每个调用方创建一个密钥,完整的密钥只在创建时返回一次:
+插件名 `key-auth`,只能设置在站点和规则上,只用于 `PROXY` 规则,`config` 为 `{}`。为每个调用方创建一个密钥,完整的密钥只在创建时返回一次:
 
 ```text
 POST /api/v1/sites/1/keys
@@ -389,16 +491,45 @@ curl https://api.example.com/api/orders -H "X-API-Key: gsk_…"
 ```
 
 - 访问密钥只能访问所属的站点,不能调用管理 API。管理 API 的密钥(`gwk_` 开头)也不能用来访问站点。
+- 继承来的鉴权与规则自己设置的相同。站点还没有密钥时也保持鉴权,所有请求都返回 401。
 - 删除后立即失效。不支持过期时间。
-- 后端看不到密钥。请求头 `X-Consumer-Username` 是 `site-站点编号-key-密钥编号`,可以用来区分调用方。其他规则的访客可以伪造这个请求头,不要在没有 `requireKey` 的规则里使用它。
+- 后端看不到密钥。请求头 `X-Consumer-Username` 是 `site-站点编号-key-密钥编号`,可以用来区分调用方。其他规则的访客可以伪造这个请求头,不要在不需要密钥的规则里使用它。
 - 还没有签发证书的域名也接受 HTTP,此时密钥会明文传输,应等证书状态变为 `ACTIVE` 后再使用。站点的 `forceHttps` 为 `false` 时,始终接受 HTTP。
-- 跨域的网页不能使用:浏览器的预检请求不带密钥,会得到 401。写在网页里的密钥也会被所有访客看到。
+- 写在网页里的密钥会被所有访客看到。跨域的网页要配合[跨域](#跨域)使用。
+
+### 跨域
+
+插件名 `cors`,允许指定来源的网页跨域访问:
+
+```text
+PUT /api/v1/sites/1/rules/2/plugins/cors
+{ "mode": "OVERRIDE",
+  "config": { "origins": ["https://app.example.com"], "methods": ["GET", "POST"],
+              "headers": ["Content-Type", "X-API-Key"], "credentials": false, "maxAge": 600 } }
+```
+
+| 字段 | 说明 |
+|------|------|
+| `origins` | 必须填写。完整的来源,如 `https://app.example.com:8443`,不支持通配和正则。允许全部来源时只填写 `*` |
+| `methods` | 允许的方法,不填写时允许全部 |
+| `headers` | 允许的请求头,不填写时允许预检请求里列出的全部请求头 |
+| `exposedHeaders` | 允许网页读取的响应头 |
+| `credentials` | 是否允许带上 cookie 等凭据。为 `true` 时 `origins` 不能是 `*` |
+| `maxAge` | 浏览器缓存预检结果的秒数,0 到 86400 |
+
+- 预检请求(带 `Origin` 和 `Access-Control-Request-Method` 的 `OPTIONS`)由网关直接应答,不转给后端,也不需要访问密钥。其他 `OPTIONS` 请求按正常流程处理。
+- 跨域先于 IP 黑白名单处理:不允许访问的 IP 发出的预检请求同样会得到应答,之后的实际请求仍被拒绝。
+
+### 请求大小限制
+
+插件名 `request-size-limiting`,配置是 `allowedPayloadSize` 和单位 `sizeUnit`(`megabytes`、`kilobytes` 或 `bytes`,默认 `megabytes`)。请求体超过上限时返回 `413`。最大 1024 MB,需要更大时不要启用。只作用于业务站点,不影响管理 API 上传 zip。
 
 ## 用户和权限
 
 |                          | 管理员(`ADMIN`)             | 普通用户(`USER`) |
 |--------------------------|-----------------------------|------------------|
 | 站点、证书、发布版本、访问密钥 | 全部                  | 只有自己的       |
+| 插件                     | 全局、全部站点和规则,可以强制 | 自己站点和规则上的,看不到全局黑名单的地址 |
 | 总览、全部站点的证书     | 整个网关                    | 只有自己的站点   |
 | 搜索                     | 站点、后端和用户            | 自己的站点和后端,不包括用户 |
 | 后端                     | 增、删、改、查              | 只能查看和使用   |
@@ -435,6 +566,10 @@ POST /api/v1/users/2/api-keys
 | `POST /api/v1/sites/{id}/certificates/retry`                               | 立即重试站点全部失败的证书                                    |
 | `POST /api/v1/sites/{id}/certificates/{域名}/retry`                        | 立即重试一个域名的证书                                        |
 | `GET` `POST /api/v1/sites/{id}/keys`,`DELETE /api/v1/sites/{id}/keys/{密钥编号}` | 管理站点的访问密钥                                  |
+| `GET /api/v1/plugins`,`GET /api/v1/plugins/{name}/schema`                 | 可以使用的插件和表单定义                                      |
+| `GET /api/v1/{scope}/plugins`,`PUT` `DELETE /api/v1/{scope}/plugins/{name}` | 各层的插件设置,`{scope}` 见[访问控制](#设置插件),`global` 只有管理员能用 |
+| `POST /api/v1/{scope}/plugins/{name}/preview`                              | 预览插件设置的变化                                            |
+| `GET /api/v1/sites/{id}/rules/{ruleId}/plugins/effective`                  | 规则最终生效的插件                                            |
 | `GET /api/v1/overview`                                                     | 站点、域名、后端和证书的数量                                  |
 | `GET /api/v1/certificates?state=&attention=&q=&limit=100&before={id}`      | 全部站点的证书,新绑定的域名在前                              |
 | `GET /api/v1/search?q=&limit=5`                                            | 按关键字搜索站点、后端和用户(用户只有管理员能搜索)            |
@@ -454,9 +589,9 @@ POST /api/v1/users/2/api-keys
 | `401`  | 密钥缺失、错误、已过期,或用户已停用            |
 | `403`  | 需要管理员权限                                 |
 | `404`  | 不存在,或是他人的站点                          |
-| `409`  | 与当前状态冲突,如域名已被占用、后端正在使用    |
+| `409`  | 与当前状态冲突,如域名已被占用、后端正在使用、规则改类型后插件不再适用 |
 | `413`  | 上传的 zip 过大                                |
-| `422`  | 内容不合法(包括 zip 的内容),或 Kong 校验未通过 |
+| `422`  | 内容不合法(包括 zip 的内容和插件的配置),生成的 Kong 配置过大,或 Kong 校验未通过 |
 | `500`  | 内部错误。用返回的 `traceId` 查 manager 日志   |
 | `503`  | Kong 未响应,修改已回滚                         |
 
@@ -497,3 +632,7 @@ POST /api/v1/users/2/api-keys
 | 证书手动重试的间隔       | 15 分钟,每个域名单独计算    | 不能调整                |
 | 移除域名后证书的保留时间 | 7 天                         | `CERTIFICATE_RETENTION` |
 | 转发的读超时             | 60 秒,WebSocket 为 3600 秒  | 规则的 `readTimeout`,1 到 3600 |
+| IP 黑白名单              | 每一层每个名单 200 项,合并后的黑名单最多 600 项 | 不能调整 |
+| 跨域的来源、请求头       | 各 50 项                     | 不能调整                |
+| 请求大小限制的上限       | 最大 1024 MB                 | 不能调整                |
+| 提交给 Kong 的配置       | 64 MiB(包含 YAML 的 JSON 请求体),超过时修改不保存 | 不能调整 |

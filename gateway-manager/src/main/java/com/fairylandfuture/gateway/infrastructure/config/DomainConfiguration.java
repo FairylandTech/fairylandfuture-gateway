@@ -5,6 +5,8 @@ import com.fairylandfuture.gateway.domain.model.user.valueobject.BuiltInKey;
 import com.fairylandfuture.gateway.domain.service.CertificateRetention;
 import com.fairylandfuture.gateway.domain.service.DnsPolicy;
 import com.fairylandfuture.gateway.domain.service.DomainQuota;
+import com.fairylandfuture.gateway.domain.service.PluginChangePolicy;
+import com.fairylandfuture.gateway.domain.service.PluginResolver;
 import com.fairylandfuture.gateway.domain.service.RetentionPolicy;
 import com.fairylandfuture.gateway.domain.service.TargetPolicy;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +50,16 @@ class DomainConfiguration {
     @Bean
     CertificateRetention certificateRetention() {
         return new CertificateRetention(properties.getAcme().getRetainRemoved());
+    }
+
+    @Bean
+    PluginResolver pluginResolver() {
+        return new PluginResolver();
+    }
+
+    @Bean
+    PluginChangePolicy pluginChangePolicy() {
+        return new PluginChangePolicy();
     }
 
     @Bean

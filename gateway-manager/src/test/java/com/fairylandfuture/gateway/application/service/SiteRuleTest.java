@@ -164,18 +164,21 @@ class SiteRuleTest extends IntegrationTest {
                 {"path":"/a","type":"PROXY","upstream":"web","websocket":true,"requireKey":true,"readTimeout":360,
                  "rateLimit":{"second":5,"minute":60,"hour":600}}"""));
 
+        assertThat(count("plugin_configs")).isEqualTo(2);
+
         assertThat(update(1, proxy("/a"))).hasStatusOk();
-        assertThat(jdbc.sql("""
-                select concat_ws(',', websocket, require_key, read_timeout, limit_second, limit_minute, limit_hour)
-                from site_rules where id = 1""").query(String.class).single()).isEqualTo("f,f");
+        assertThat(jdbc.sql("select concat_ws(',', websocket, read_timeout) from site_rules where id = 1")
+                .query(String.class).single()).isEqualTo("f");
+        assertThat(count("plugin_configs")).as("访问密钥和限流的覆盖一起删除").isZero();
 
         call(HttpMethod.PUT, "/api/v1/sites/1", siteWith("""
                 {"path":"/a","type":"PROXY","upstream":"web","readTimeout":60,"rateLimit":{"second":1}}"""));
         assertThat(update(1, """
                 {"ruleId":1,"path":"/a","type":"STATIC"}""")).hasStatusOk();
         assertThat(jdbc.sql("""
-                select concat_ws(',', type, upstream_id, read_timeout, limit_second, require_key, strip_prefix)
-                from site_rules where id = 1""").query(String.class).single()).isEqualTo("STATIC,f,t");
+                select concat_ws(',', type, upstream_id, read_timeout, strip_prefix) from site_rules where id = 1""")
+                .query(String.class).single()).isEqualTo("STATIC,t");
+        assertThat(count("plugin_configs")).isZero();
     }
 
     /**

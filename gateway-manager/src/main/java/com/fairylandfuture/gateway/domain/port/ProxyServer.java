@@ -22,4 +22,9 @@ public interface ProxyServer {
     void reconcile(ProxyConfiguration configuration);
 
     boolean isInSync(ProxyConfiguration configuration);
+
+    /**
+     * 检查完整配置能否提交给代理服务器,例如大小是否超过上限,不发送。不能提交时抛出 DomainException。
+     */
+    void check(ProxyConfiguration configuration);
 }

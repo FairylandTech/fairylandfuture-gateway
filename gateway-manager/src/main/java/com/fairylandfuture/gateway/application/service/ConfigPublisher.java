@@ -3,20 +3,25 @@ package com.fairylandfuture.gateway.application.service;
 import com.fairylandfuture.gateway.application.contract.result.ProxyStatus;
 import com.fairylandfuture.gateway.common.exception.ProxyUnavailableException;
 import com.fairylandfuture.gateway.common.support.Elapsed;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginSnapshot;
 import com.fairylandfuture.gateway.domain.model.proxy.valueobject.ProxyConfiguration;
+import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.port.ChangeLock;
 import com.fairylandfuture.gateway.domain.port.DeferredConstraints;
 import com.fairylandfuture.gateway.domain.port.ProxyServer;
 import com.fairylandfuture.gateway.domain.repository.CertificateRepository;
+import com.fairylandfuture.gateway.domain.repository.PluginRepository;
 import com.fairylandfuture.gateway.domain.repository.SiteKeyRepository;
 import com.fairylandfuture.gateway.domain.repository.SiteRepository;
 import com.fairylandfuture.gateway.domain.repository.UpstreamRepository;
+import com.fairylandfuture.gateway.domain.service.PluginResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -35,6 +40,8 @@ public class ConfigPublisher {
     private final SiteRepository sites;
     private final SiteKeyRepository accessKeys;
     private final CertificateRepository certificates;
+    private final PluginRepository plugins;
+    private final PluginResolver resolver;
     private final AdminHost adminDomain;
     private final ProxyServer proxy;
 
@@ -90,8 +97,20 @@ public class ConfigPublisher {
         }
     }
 
+    /**
+     * 用假设的插件设置生成完整配置,检查能否下发,不发送,也不加锁。用于预览。
+     */
+    public void check(PluginSnapshot hypothetical) {
+        proxy.check(snapshot(hypothetical));
+    }
+
     private ProxyConfiguration snapshot() {
-        return new ProxyConfiguration(upstreams.findAll(), sites.findAll(), accessKeys.findAllWithSecret(),
-                certificates.findAll(), adminDomain);
+        return snapshot(PluginSnapshot.of(plugins.findAll()));
+    }
+
+    private ProxyConfiguration snapshot(PluginSnapshot pluginSnapshot) {
+        List<SiteDomain> allSites = sites.findAll();
+        return new ProxyConfiguration(upstreams.findAll(), allSites, resolver.resolveAll(pluginSnapshot, allSites),
+                accessKeys.findAllWithSecret(), certificates.findAll(), adminDomain);
     }
 }

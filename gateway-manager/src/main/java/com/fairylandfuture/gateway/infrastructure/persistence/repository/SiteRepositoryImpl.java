@@ -1,22 +1,17 @@
 package com.fairylandfuture.gateway.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.fairylandfuture.gateway.common.enums.IpRuleAction;
 import com.fairylandfuture.gateway.domain.model.search.valueobject.SearchKeyword;
 import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.RateLimit;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RulePath;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteRule;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteSearchHit;
 import com.fairylandfuture.gateway.domain.repository.SiteRepository;
 import com.fairylandfuture.gateway.infrastructure.persistence.dataobject.site.SiteDO;
 import com.fairylandfuture.gateway.infrastructure.persistence.dataobject.site.SiteHostDO;
-import com.fairylandfuture.gateway.infrastructure.persistence.dataobject.site.SiteIpRuleDO;
 import com.fairylandfuture.gateway.infrastructure.persistence.dataobject.site.SiteRuleDO;
 import com.fairylandfuture.gateway.infrastructure.persistence.mapper.SiteHostMapper;
-import com.fairylandfuture.gateway.infrastructure.persistence.mapper.SiteIpRuleMapper;
 import com.fairylandfuture.gateway.infrastructure.persistence.mapper.SiteMapper;
 import com.fairylandfuture.gateway.infrastructure.persistence.mapper.SiteRuleMapper;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +32,6 @@ class SiteRepositoryImpl implements SiteRepository {
     private final SiteMapper sites;
     private final SiteHostMapper domains;
     private final SiteRuleMapper rules;
-    private final SiteIpRuleMapper ipRules;
 
     private static SiteDO toRow(SiteDomain site) {
         SiteDO row = new SiteDO();
@@ -49,8 +43,7 @@ class SiteRepositoryImpl implements SiteRepository {
         return row;
     }
 
-    private static SiteDomain toDomain(SiteDO row, List<SiteHostDO> domains, List<SiteIpRuleDO> ipRules,
-                                       List<SiteRuleDO> rules) {
+    private static SiteDomain toDomain(SiteDO row, List<SiteHostDO> domains, List<SiteRuleDO> rules) {
         return SiteDomain.builder()
                 .id(row.getId())
                 .name(row.getName())
@@ -58,7 +51,6 @@ class SiteRepositoryImpl implements SiteRepository {
                 .ownerName(row.getOwnerName())
                 .domains(domains.stream().map(domain -> DomainName.restore(domain.getDomain())).toList())
                 .forceHttps(row.getForceHttps())
-                .ipAccess(IpAccess.restore(cidrs(ipRules, IpRuleAction.ALLOW), cidrs(ipRules, IpRuleAction.DENY)))
                 .rules(rules.stream().map(SiteRepositoryImpl::toDomain).toList())
                 .currentRelease(row.getCurrentRelease())
                 .externalRef(row.getExternalRef())
@@ -74,9 +66,7 @@ class SiteRepositoryImpl implements SiteRepository {
             case PROXY -> SiteRule.proxy(path, row.getUpstreamId(), row.getUpstreamName(), row.getWebsocket());
             case STATIC -> SiteRule.staticFiles(path, row.getSpaFallback());
         };
-        return rule.withId(row.getId()).withRequireKey(row.getRequireKey()).withReadTimeout(row.getReadTimeout())
-                .withStripPrefix(row.getStripPrefix())
-                .withRateLimit(RateLimit.restore(row.getLimitSecond(), row.getLimitMinute(), row.getLimitHour()));
+        return rule.withId(row.getId()).withReadTimeout(row.getReadTimeout()).withStripPrefix(row.getStripPrefix());
     }
 
     private static SiteRuleDO toRow(long siteId, int position, SiteRule rule) {
@@ -89,19 +79,9 @@ class SiteRepositoryImpl implements SiteRepository {
         row.setUpstreamId(rule.getUpstreamId());
         row.setWebsocket(rule.isWebsocket());
         row.setSpaFallback(rule.isSpaFallback());
-        row.setRequireKey(rule.isRequireKey());
         row.setReadTimeout(rule.getReadTimeout());
         row.setStripPrefix(rule.isStripPrefix());
-        if (rule.getRateLimit() != null) {
-            row.setLimitSecond(rule.getRateLimit().getSecond());
-            row.setLimitMinute(rule.getRateLimit().getMinute());
-            row.setLimitHour(rule.getRateLimit().getHour());
-        }
         return row;
-    }
-
-    private static List<String> cidrs(List<SiteIpRuleDO> rows, IpRuleAction action) {
-        return rows.stream().filter(row -> row.getAction() == action).map(SiteIpRuleDO::getCidr).toList();
     }
 
     private static String[] array(List<DomainName> names) {
@@ -116,13 +96,11 @@ class SiteRepositoryImpl implements SiteRepository {
      * 各项都按站点编号和顺序排列。
      */
     private static List<SiteDomain> assemble(List<SiteDO> siteRows, List<SiteHostDO> domainRows,
-                                             List<SiteIpRuleDO> ipRuleRows, List<SiteRuleDO> ruleRows) {
+                                             List<SiteRuleDO> ruleRows) {
         Map<Long, List<SiteHostDO>> domainsBySite = domainRows.stream().collect(groupingBy(SiteHostDO::getSiteId));
-        Map<Long, List<SiteIpRuleDO>> ipRulesBySite = ipRuleRows.stream().collect(groupingBy(SiteIpRuleDO::getSiteId));
         Map<Long, List<SiteRuleDO>> rulesBySite = ruleRows.stream().collect(groupingBy(SiteRuleDO::getSiteId));
         return siteRows.stream()
                 .map(row -> toDomain(row, domainsBySite.getOrDefault(row.getId(), List.of()),
-                        ipRulesBySite.getOrDefault(row.getId(), List.of()),
                         rulesBySite.getOrDefault(row.getId(), List.of())))
                 .toList();
     }
@@ -132,15 +110,13 @@ class SiteRepositoryImpl implements SiteRepository {
         return assemble(sites.selectAllWithOwner(),
                 domains.selectList(Wrappers.<SiteHostDO>lambdaQuery()
                         .orderByAsc(SiteHostDO::getSiteId, SiteHostDO::getPosition)),
-                ipRules.selectList(Wrappers.<SiteIpRuleDO>lambdaQuery()
-                        .orderByAsc(SiteIpRuleDO::getSiteId, SiteIpRuleDO::getPosition)),
                 rules.selectWithUpstream(null));
     }
 
     @Override
     public List<SiteDomain> findByOwner(long ownerId) {
         return assemble(sites.selectByOwnerWithOwner(ownerId), domains.selectByOwner(ownerId),
-                ipRules.selectByOwner(ownerId), rules.selectWithUpstreamByOwner(ownerId));
+                rules.selectWithUpstreamByOwner(ownerId));
     }
 
     @Override
@@ -148,8 +124,6 @@ class SiteRepositoryImpl implements SiteRepository {
         return Optional.ofNullable(sites.selectWithOwner(id))
                 .map(row -> toDomain(row, domains.selectList(Wrappers.<SiteHostDO>lambdaQuery()
                                 .eq(SiteHostDO::getSiteId, id).orderByAsc(SiteHostDO::getPosition)),
-                        ipRules.selectList(Wrappers.<SiteIpRuleDO>lambdaQuery()
-                                .eq(SiteIpRuleDO::getSiteId, id).orderByAsc(SiteIpRuleDO::getPosition)),
                         rules.selectWithUpstream(id)));
     }
 
@@ -205,7 +179,6 @@ class SiteRepositoryImpl implements SiteRepository {
         sites.insert(row);
         domains.upsertAll(row.getId(), 0, array(site.getDomains()));
         saveRules(row.getId(), site.getRules());
-        saveIpAccess(row.getId(), site.getIpAccess());
         return row.getId();
     }
 
@@ -224,8 +197,6 @@ class SiteRepositoryImpl implements SiteRepository {
                 .eq(SiteRuleDO::getSiteId, siteId)
                 .notIn(!kept.isEmpty(), SiteRuleDO::getId, kept));
         saveRules(siteId, site.getRules());
-        ipRules.delete(Wrappers.<SiteIpRuleDO>lambdaQuery().eq(SiteIpRuleDO::getSiteId, siteId));
-        saveIpAccess(siteId, site.getIpAccess());
     }
 
     @Override
@@ -255,6 +226,7 @@ class SiteRepositoryImpl implements SiteRepository {
 
     /**
      * 有编号的规则原地修改,没有的新增。交换两条规则的路径或顺序时,唯一约束在提交前才检查。
+     * 0.3.0 起访问控制保存在 plugin_configs,不再写 require_key 和 limit_* 列。
      */
     private void saveRules(long siteId, List<SiteRule> siteRules) {
         for (int i = 0; i < siteRules.size(); i++) {
@@ -264,23 +236,6 @@ class SiteRepositoryImpl implements SiteRepository {
             } else if (rules.updateDefinition(row) != 1) {
                 throw new IllegalStateException("规则 " + row.getId() + " 不属于站点 " + siteId);
             }
-        }
-    }
-
-    private void saveIpAccess(long siteId, IpAccess access) {
-        List<String> allow = access.getAllow();
-        saveIpRules(siteId, IpRuleAction.ALLOW, allow, 0);
-        saveIpRules(siteId, IpRuleAction.DENY, access.getDeny(), allow.size());
-    }
-
-    private void saveIpRules(long siteId, IpRuleAction action, List<String> cidrs, int firstPosition) {
-        for (int i = 0; i < cidrs.size(); i++) {
-            SiteIpRuleDO row = new SiteIpRuleDO();
-            row.setSiteId(siteId);
-            row.setPosition(firstPosition + i);
-            row.setAction(action);
-            row.setCidr(cidrs.get(i));
-            ipRules.insert(row);
         }
     }
 }

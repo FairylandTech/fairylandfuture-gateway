@@ -3,6 +3,7 @@ package com.fairylandfuture.gateway.interfaces.rest.payload.site;
 import com.fairylandfuture.gateway.application.contract.command.SiteCommand;
 import com.fairylandfuture.gateway.application.contract.command.SiteCommand.RuleCommand;
 import com.fairylandfuture.gateway.common.enums.SiteRuleType;
+import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.PluginRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -13,10 +14,12 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * forceHttps 不传时为 true。每个域名在证书签发后才开始跳转到 HTTPS。
- * ipAllow 和 ipDeny 是 IP 或网段,不传时不限制。ipAllow 不为空时,只有名单里的 IP 可以访问。
+ * ipAllow、ipDeny、requireKey、rateLimit 是 0.2.x 的访问控制字段,表示本层的覆盖;新的调用方用 initialPlugins、
+ * preservePlugins 和插件接口,两种方式不能混用。
  * owner 是所有者的用户名,只有管理员可以指定其他人。新建时不传表示自己,修改时不传表示不变。
  */
 @Getter
@@ -26,16 +29,18 @@ import java.util.List;
           "name": "订单接口",
           "domains": ["api.example.com"],
           "forceHttps": true,
-          "ipAllow": [],
-          "ipDeny": ["203.0.113.9"],
+          "initialPlugins": {
+            "ip-restriction": { "mode": "OVERRIDE", "config": { "deny": ["203.0.113.9"] } }
+          },
           "rules": [
             {
               "path": "/",
               "type": "PROXY",
               "upstream": "order-api",
               "websocket": false,
-              "requireKey": false,
-              "rateLimit": { "second": 10, "minute": 300 }
+              "initialPlugins": {
+                "rate-limiting": { "mode": "OVERRIDE", "config": { "second": 10, "minute": 300 } }
+              }
             }
           ]
         }""")
@@ -51,11 +56,19 @@ public class SiteRequest {
     @Schema(description = "有证书后是否把 HTTP 跳转到 HTTPS,不传时为 true", example = "true")
     private Boolean forceHttps;
     @Size(max = 200)
-    @Schema(description = "IP 白名单,填写 IP 或网段。不为空时,只有名单里的 IP 可以访问", example = "[\"203.0.113.0/24\"]")
+    @Schema(description = "旧字段:站点的 IP 白名单覆盖,填写 IP 或网段。不为空时,只有名单里的 IP 可以访问。"
+            + "修改时不传或为空表示恢复继承。新的调用方请用插件 ip-restriction", example = "[\"203.0.113.0/24\"]")
     private List<String> ipAllow;
     @Size(max = 200)
-    @Schema(description = "IP 黑名单,填写 IP 或网段。同时在白名单里时,仍然不能访问", example = "[\"203.0.113.9\"]")
+    @Schema(description = "旧字段:站点的 IP 黑名单覆盖,填写 IP 或网段。同时在白名单里时,仍然不能访问",
+            example = "[\"203.0.113.9\"]")
     private List<String> ipDeny;
+    @Schema(description = "修改站点时保留站点和原有规则的插件设置,只为新增的规则保存 initialPlugins。"
+            + "新的管理页面修改站点时应传 true。为 true 时不能使用旧的访问控制字段")
+    private Boolean preservePlugins;
+    @Schema(description = "新建站点时站点上的插件,以插件名为键,值与插件接口的请求体相同,只接受 OVERRIDE 和 DISABLED。"
+            + "没有列出的插件继承全局。与站点一起保存、一起下发。修改站点时不能使用")
+    private Map<String, @Valid PluginRequest> initialPlugins;
     @Schema(description = "所有者的用户名,只有管理员可以指定其他人。新建时不传表示自己,修改时不传表示不变")
     private String owner;
     @Size(max = 100)
@@ -70,7 +83,8 @@ public class SiteRequest {
 
     public SiteCommand toCommand() {
         return SiteCommand.builder().name(name).domains(domains).forceHttps(forceHttps == null || forceHttps)
-                .ipAllow(ipAllow).ipDeny(ipDeny).owner(owner)
+                .ipAllow(ipAllow).ipDeny(ipDeny).preservePlugins(Boolean.TRUE.equals(preservePlugins))
+                .initialPlugins(PluginRequest.toCommands(initialPlugins)).owner(owner)
                 .externalRef(externalRef).rules(rules.stream().map(RuleRequest::toCommand).toList()).build();
     }
 
@@ -102,20 +116,25 @@ public class SiteRequest {
         @Schema(description = "查找文件前是否先去掉 path,只用于 STATIC。为 true 时,规则 /docs 下的 /docs/js/app.js 对应 zip 里的 "
                 + "js/app.js;为 false 时对应 docs/js/app.js。新规则不传时为 true,修改原有的规则时不传表示不变")
         private Boolean stripPrefix;
-        @Schema(description = "访问时是否必须用请求头 X-API-Key 带上站点的访问密钥,只用于 PROXY")
+        @Schema(description = "旧字段:规则的访问密钥覆盖,访问时必须用请求头 X-API-Key 带上站点的访问密钥,只用于 PROXY。"
+                + "新的调用方请用插件 key-auth")
         private Boolean requireKey;
         @Valid
-        @Schema(description = "限流,不传时不限制。requireKey 为 true 时按访问密钥计数,否则按访客 IP 计数")
+        @Schema(description = "旧字段:规则的限流覆盖,不传时恢复继承。需要访问密钥时按密钥计数,否则按访客 IP 计数。"
+                + "新的调用方请用插件 rate-limiting")
         private RateLimitPayload rateLimit;
         @Schema(description = "等待后端返回数据的最长秒数,1 到 3600,只用于 PROXY。不传时为 60,websocket 为 true 时为 3600。"
                 + "设置后,请求失败时不会自动重试", example = "360")
         private Integer readTimeout;
+        @Schema(description = "新规则上的插件,以插件名为键,值与插件接口的请求体相同。新建站点时可以使用;"
+                + "修改站点时要同时传 preservePlugins: true,并且只能用在对应后确定为新增的规则上")
+        private Map<String, @Valid PluginRequest> initialPlugins;
 
         private RuleCommand toCommand() {
             return RuleCommand.builder().ruleId(ruleId).path(path).type(type).upstream(upstream).websocket(websocket)
                     .spaFallback(spaFallback).requireKey(requireKey)
                     .rateLimit(rateLimit == null ? null : rateLimit.toSetting()).readTimeout(readTimeout)
-                    .stripPrefix(stripPrefix).build();
+                    .stripPrefix(stripPrefix).initialPlugins(PluginRequest.toCommands(initialPlugins)).build();
         }
     }
 }

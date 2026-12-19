@@ -11,6 +11,7 @@ import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
 import com.fairylandfuture.gateway.domain.repository.CertificateRepository;
+import com.fairylandfuture.gateway.domain.repository.PluginRepository;
 import com.fairylandfuture.gateway.domain.repository.SiteRepository;
 import com.fairylandfuture.gateway.domain.service.CertificateRetention;
 import com.fairylandfuture.gateway.domain.service.DomainQuota;
@@ -34,6 +35,7 @@ import java.util.Set;
 public class SiteHostServiceApplication {
 
     private final SiteRepository sites;
+    private final PluginRepository plugins;
     private final CertificateRepository certificates;
     private final ConfigPublisher publisher;
     private final AdminHost adminDomain;
@@ -142,7 +144,7 @@ public class SiteHostServiceApplication {
             return find(toSiteId);
         });
         log.info("已把域名从站点 {} 移到站点 {}:{}", fromSiteId, toSiteId, DomainName.summarize(domains));
-        return SiteResult.of(target);
+        return SiteResult.of(target, plugins.findBySite(target.getId()));
     }
 
     private SiteDomain find(long id) {

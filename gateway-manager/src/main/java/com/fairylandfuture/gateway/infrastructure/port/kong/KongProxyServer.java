@@ -46,6 +46,11 @@ class KongProxyServer implements ProxyServer {
         return isLoaded(renderer.render(configuration));
     }
 
+    @Override
+    public void check(ProxyConfiguration configuration) {
+        KongClient.requestBody(renderer.render(configuration));
+    }
+
     private boolean isLoaded(String yaml) {
         String expected = yaml.equals(KongConfigRenderer.EMPTY) ? EMPTY_HASH : Hashes.md5Hex(yaml);
         return expected.equals(kong.currentHash());
