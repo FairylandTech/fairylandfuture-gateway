@@ -1,4 +1,4 @@
--- 表结构版本:6
+-- 表结构版本:7
 -- manager 每次启动都会完整执行一遍本文件,所以每条语句都必须可以重复执行(if not exists 等)。
 -- 修改表结构时不要改已有的建表语句,它们对已有的数据库不起作用。在文件末尾添加新的语句,并把第一行的版本加 1。
 -- 备份和恢复的脚本用第一行的版本判断备份能否恢复。
@@ -477,3 +477,20 @@ comment on column plugin_configs.enforced is '是否强制下级使用这份配�
 comment on column plugin_configs.enabled is '是否启用:true 启用,false 停用。预留,程序暂未使用,不表示插件是否启用';
 comment on column plugin_configs.created_at is '创建时间';
 comment on column plugin_configs.updated_at is '更新时间';
+
+alter table certificates
+    add column if not exists previous_directory   text,
+    add column if not exists previous_chain       text,
+    add column if not exists previous_private_key bytea,
+    add column if not exists previous_expires_at  timestamptz;
+alter table certificates
+    add column if not exists unconfirmed boolean not null default false
+        constraint certificates_unconfirmed_check check (
+            num_nulls(previous_directory, previous_chain, previous_private_key, previous_expires_at) in (0, 4)
+                and (unconfirmed or previous_chain is null)
+                and (not unconfirmed or chain is not null));
+comment on column certificates.unconfirmed is '证书还没有被 Kong 接受过,例如签好时 Kong 没有响应。Kong 接受后改为 false;Kong 拒绝时换回 previous_* 中原来的证书';
+comment on column certificates.previous_directory is '还没有被 Kong 接受的证书替换掉的证书的 ACME 地址。没有被替换的证书时为空,Kong 接受后清空';
+comment on column certificates.previous_chain is '被替换的证书链,PEM 格式。Kong 拒绝新证书时恢复使用';
+comment on column certificates.previous_private_key is '被替换的证书私钥,用 GATEWAY_MASTER_KEY 加密';
+comment on column certificates.previous_expires_at is '被替换的证书的过期时间';

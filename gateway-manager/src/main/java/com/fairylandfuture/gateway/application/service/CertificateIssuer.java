@@ -120,8 +120,12 @@ public class CertificateIssuer {
             Instant expiresAt = leaf.getNotAfter().toInstant();
             Instant renewAt = RenewalPolicy.firstRenewal(domain, leaf, suggestRenewal(domain, leaf));
             // Kong 没有响应时证书照常保存,不算失败:回滚后只能重新签发
-            if (publisher.changeDurably(
-                    () -> certificates.saveIssued(issued, authority.directory(), expiresAt, renewAt))) {
+            ConfigPublisher.DurableChange saved = publisher.changeDurably(
+                    () -> certificates.saveIssued(issued, authority.directory(), expiresAt, renewAt));
+            if (saved.isRejected(domain)) {
+                return; // 已经换回原来的证书并记了一次失败
+            }
+            if (saved.isLoaded()) {
                 log.info("{} 的证书已签发,{} 到期,计划 {} 续期", domain, expiresAt, renewAt);
             } else {
                 log.warn("{} 的证书已签发并保存,{} 到期,计划 {} 续期。Kong 没有响应,由自动修复下发",
@@ -133,7 +137,8 @@ public class CertificateIssuer {
         } catch (CertificateAuthorityException e) {
             fail(domain, e.getMessage(), e.getRetryAfter());
         } catch (ProxyRejectedException e) {
-            fail(domain, "证书已签发,但 Kong 拒绝了它,没有保存:" + e.getMessage(), null);
+            // 去掉这张证书后 Kong 仍然拒绝,问题不在证书,但只能回滚
+            fail(domain, "证书已签发,但 Kong 拒绝了新的配置,没有保存:" + e.getMessage(), null);
         } catch (RuntimeException e) {
             log.error("{} 的证书签发出现未预期的错误", domain, e);
             fail(domain, "内部错误,详情见 manager 日志", null);

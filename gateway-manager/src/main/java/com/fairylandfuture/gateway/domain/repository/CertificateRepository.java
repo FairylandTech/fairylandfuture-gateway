@@ -6,6 +6,7 @@ import com.fairylandfuture.gateway.domain.model.certificate.valueobject.Certific
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.IssuedCertificate;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.RenewalCandidate;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.SiteCertificateStatus;
+import com.fairylandfuture.gateway.domain.model.certificate.valueobject.UnconfirmedCertificate;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
 
 import java.time.Instant;
@@ -66,7 +67,25 @@ public interface CertificateRepository {
      */
     boolean markAttempt(String domain, Instant nextAttempt);
 
+    /**
+     * 新证书在 Kong 接受之前是待确认的,原来的证书另外保留,Kong 拒绝新证书时换回来。
+     */
     void saveIssued(IssuedCertificate certificate, String directory, Instant expiresAt, Instant renewAt);
+
+    /**
+     * 还没有被 Kong 接受过的证书,按域名排序。
+     */
+    List<UnconfirmedCertificate> findUnconfirmed();
+
+    /**
+     * Kong 已经接受了当前的全部证书,不再保留被替换的证书。
+     */
+    void confirmAll();
+
+    /**
+     * Kong 拒绝了这个域名待确认的证书:换回原来的证书,没有时这个域名不再有证书,并记一次失败。
+     */
+    void rejectUnconfirmed(String domain, String error, Instant nextAttempt);
 
     /**
      * 连续失败的次数。

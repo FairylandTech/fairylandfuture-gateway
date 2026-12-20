@@ -32,6 +32,10 @@ public class FakeKong {
      * 收到的加载请求数,包括还在处理的。
      */
     public final AtomicInteger requests = new AtomicInteger();
+    /**
+     * 不为 null 时,包含这段文字的配置一律拒绝,模拟 Kong 只拒绝某一张证书。
+     */
+    public volatile String rejectIfContains;
 
     FakeKong() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -60,6 +64,7 @@ public class FakeKong {
         config = "";
         delay = Duration.ZERO;
         requests.set(0);
+        rejectIfContains = null;
     }
 
     /**
@@ -81,7 +86,8 @@ public class FakeKong {
             throw new InterruptedIOException("加载被中断");
         }
         String text = JSON.readTree(exchange.getRequestBody()).get("config").asString();
-        Mode current = mode;
+        String rejected = rejectIfContains;
+        Mode current = rejected != null && text.contains(rejected) ? Mode.REJECT : mode;
         if (current == Mode.ACCEPT || current == Mode.ERROR_AFTER_LOADING) {
             config = text;
             loads++;

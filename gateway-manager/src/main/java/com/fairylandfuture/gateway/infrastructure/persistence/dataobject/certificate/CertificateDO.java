@@ -40,4 +40,17 @@ public class CertificateDO extends BaseDO {
     private Instant renewalCheckedAt;
     @TableField("waiting_dns")
     private Boolean waitingDns;
+    @TableField("unconfirmed")
+    private Boolean unconfirmed;
+    @TableField("previous_directory")
+    private String previousDirectory;
+    @TableField("previous_chain")
+    private String previousChain;
+    /**
+     * 密文,与 privateKey 用同一个域名加密。
+     */
+    @TableField("previous_private_key")
+    private byte[] previousPrivateKey;
+    @TableField("previous_expires_at")
+    private Instant previousExpiresAt;
 }

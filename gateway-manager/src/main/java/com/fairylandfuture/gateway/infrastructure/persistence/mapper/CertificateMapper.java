@@ -118,13 +118,43 @@ public interface CertificateMapper extends BaseMapper<CertificateDO> {
             where domain = #{domain}""")
     int markAttempt(@Param("domain") String domain, @Param("nextAttempt") Instant nextAttempt);
 
+    /**
+     * 新证书在 Kong 接受之前是待确认的,原来的证书移到 previous_*。原来的证书也还没确认时,
+     * 保留更早的那张已经被 Kong 接受的证书。
+     */
     @Update("""
             update certificates
-            set directory = #{directory}, chain = #{chain}, private_key = #{privateKey}, expires_at = #{expiresAt},
+            set previous_directory = case when unconfirmed then previous_directory else directory end,
+                previous_chain = case when unconfirmed then previous_chain else chain end,
+                previous_private_key = case when unconfirmed then previous_private_key else private_key end,
+                previous_expires_at = case when unconfirmed then previous_expires_at else expires_at end,
+                unconfirmed = true,
+                directory = #{directory}, chain = #{chain}, private_key = #{privateKey}, expires_at = #{expiresAt},
                 failures = 0, last_error = null, next_attempt_at = #{nextAttemptAt}, renewal_checked_at = now(),
                 updated_at = now()
             where domain = #{domain}""")
     void updateIssued(CertificateDO certificate);
+
+    @Update("""
+            update certificates
+            set unconfirmed = false, previous_directory = null, previous_chain = null, previous_private_key = null,
+                previous_expires_at = null, updated_at = now()
+            where unconfirmed""")
+    void confirmAll();
+
+    /**
+     * 换回原来的证书,没有原来的证书时清空,并记一次失败。
+     */
+    @Update("""
+            update certificates
+            set directory = previous_directory, chain = previous_chain, private_key = previous_private_key,
+                expires_at = previous_expires_at,
+                unconfirmed = false, previous_directory = null, previous_chain = null, previous_private_key = null,
+                previous_expires_at = null,
+                failures = failures + 1, last_error = #{error}, next_attempt_at = #{nextAttempt}, updated_at = now()
+            where domain = #{domain} and unconfirmed""")
+    void rejectUnconfirmed(@Param("domain") String domain, @Param("error") String error,
+                           @Param("nextAttempt") Instant nextAttempt);
 
     @Update("""
             update certificates

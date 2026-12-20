@@ -56,6 +56,14 @@ class CertificateTest extends IntegrationTest {
         return config.get("certificates");
     }
 
+    /**
+     * 证书链里第一张证书中间的一行,每张证书都不一样。
+     */
+    private static String lineOf(String chain) {
+        List<String> lines = chain.lines().takeWhile(line -> !line.startsWith("-----END")).toList();
+        return lines.get(lines.size() / 2);
+    }
+
     private static void assertKeyMatches(X509Certificate certificate, String pem) throws Exception {
         String body = pem.replaceAll("-----[A-Z ]+-----|\\s", "");
         PrivateKey key = KeyFactory.getInstance("EC")
@@ -159,6 +167,7 @@ class CertificateTest extends IntegrationTest {
         assertThat(acme.replaces).hasSize(1);
         assertThat(kongCertificates()).hasSize(1).first()
                 .satisfies(entry -> assertThat(entry.get("cert")).isNotEqualTo(first));
+        assertThat(unconfirmed()).as("Kong 已经接受,不再保留旧证书").isZero();
     }
 
     @Test
@@ -290,6 +299,7 @@ class CertificateTest extends IntegrationTest {
                 .satisfies(entry -> assertThat(entry.get("snis")).isEqualTo(List.of(Map.of("name", DOMAIN))));
         assertThat(Files.readString(kongYml())).isEqualTo(kong.config);
         assertThat(acme.issued).isEqualTo(1);
+        assertThat(unconfirmed()).isZero();
     }
 
     /**
@@ -309,6 +319,134 @@ class CertificateTest extends IntegrationTest {
         kong.mode = Mode.ACCEPT;
         assertThat(createSite("b.example.com", "/", "a")).hasStatus(201);
         assertThat(kong.config).doesNotContain("certificates:");
+    }
+
+    /**
+     * Kong 没有响应时保存的证书还没有经过 Kong 的检查。Kong 恢复后拒绝它时只去掉这张证书,
+     * 否则它一直留在配置里,之后的所有修改都会被拒绝。
+     */
+    @Test
+    void changesStillWorkWhenKongLaterRejectsCertificateSavedWhileItWasDown() throws IOException {
+        createSite(DOMAIN, "/", "a");
+        kong.mode = Mode.ERROR;
+        worker.runOnce();
+        kong.rejectIfContains = lineOf(chainOf(DOMAIN));
+        kong.mode = Mode.ACCEPT;
+
+        assertThat(createSite("b.example.com", "/", "a")).hasStatus(201);
+
+        assertThat(kong.config).contains("b.example.com").doesNotContain("certificates:");
+        assertThat(Files.readString(kongYml())).isEqualTo(kong.config);
+        assertThat(statusOf(DOMAIN).getState()).isEqualTo(CertificateState.FAILED);
+        assertThat(statusOf(DOMAIN).getLastError()).contains("Kong 拒绝", "declarative config is invalid");
+        assertThat(unconfirmed()).isZero();
+        int loads = kong.loads;
+        reconcile();
+        assertThat(kong.loads).as("数据库与 Kong 一致,不用再下发").isEqualTo(loads);
+
+        kong.rejectIfContains = null;
+        makeFailedDue();
+        worker.runOnce();
+        assertThat(acme.issued).as("重新申请被拒绝的证书,并申请 b.example.com 的证书").isEqualTo(3);
+        assertThat(kongCertificates()).hasSize(2);
+    }
+
+    @Test
+    void restoresPreviousCertificateWhenKongRejectsRenewalSavedWhileItWasDown() throws IOException {
+        createSite(DOMAIN, "/", "a");
+        worker.runOnce();
+        Map<String, Object> first = kongCertificates().getFirst();
+        Instant expiresAt = status().getExpiresAt();
+        kong.mode = Mode.ERROR;
+        makeDue();
+        worker.runOnce();
+        assertThat(acme.issued).isEqualTo(2);
+        kong.rejectIfContains = lineOf(chainOf(DOMAIN));
+        kong.mode = Mode.ACCEPT;
+
+        reconcile();
+
+        assertThat(kongCertificates()).containsExactly(first);
+        assertThat(Files.readString(kongYml())).isEqualTo(kong.config);
+        assertThat(status().getState()).isEqualTo(CertificateState.ACTIVE);
+        assertThat(status().getLastError()).contains("Kong 拒绝", "原来的证书");
+        assertThat(status().getExpiresAt()).isEqualTo(expiresAt);
+        assertThat(unconfirmed()).isZero();
+        int loads = kong.loads;
+        reconcile();
+        assertThat(kong.loads).as("数据库里恢复的就是原来的证书和私钥").isEqualTo(loads);
+    }
+
+    @Test
+    void onlyTheRejectedCertificateIsRemoved() {
+        createSite(DOMAIN, "/", "a");
+        createSite("b.example.com", "/", "a");
+        kong.mode = Mode.ERROR;
+        worker.runOnce();
+        assertThat(acme.issued).isEqualTo(2);
+        kong.rejectIfContains = lineOf(chainOf(DOMAIN));
+        kong.mode = Mode.ACCEPT;
+
+        reconcile();
+
+        assertThat(kongCertificates()).singleElement().satisfies(entry ->
+                assertThat(entry.get("snis")).isEqualTo(List.of(Map.of("name", "b.example.com"))));
+        assertThat(statusOf(DOMAIN).getState()).isEqualTo(CertificateState.FAILED);
+        assertThat(statusOf("b.example.com").getState()).isEqualTo(CertificateState.ACTIVE);
+        assertThat(statusOf("b.example.com").getLastError()).isNull();
+        assertThat(unconfirmed()).isZero();
+        int loads = kong.loads;
+        reconcile();
+        assertThat(kong.loads).isEqualTo(loads);
+    }
+
+    /**
+     * 去掉没有确认的证书后 Kong 仍然拒绝,说明问题不在这些证书,不能丢掉它们。
+     */
+    @Test
+    void keepsCertificateSavedWhileKongWasDownWhenKongRejectsForAnotherReason() {
+        createSite(DOMAIN, "/", "a");
+        kong.mode = Mode.ERROR;
+        worker.runOnce();
+        kong.mode = Mode.ACCEPT;
+        kong.rejectIfContains = "b.example.com";
+
+        assertThat(createSite("b.example.com", "/", "a")).hasStatus(422).bodyText().contains("KONG_REJECTED");
+
+        assertThat(status().getLastError()).isNull();
+        assertThat(unconfirmed()).isOne();
+        kong.rejectIfContains = null;
+        reconcile();
+        assertThat(kongCertificates()).hasSize(1);
+        assertThat(unconfirmed()).isZero();
+        assertThat(acme.issued).isEqualTo(1);
+    }
+
+    /**
+     * 移除域名时保留的证书可能还没有经过 Kong 的检查,重新绑定后同样要等 Kong 接受。
+     */
+    @Test
+    void reusedCertificateIsDroppedWhenKongRejectsIt() {
+        createSite(DOMAIN + "\",\"b.example.com", "/", "a");
+        kong.mode = Mode.ERROR;
+        worker.runOnce();
+        kong.rejectIfContains = lineOf(chainOf(DOMAIN));
+        kong.mode = Mode.ACCEPT;
+        assertThat(call(HttpMethod.DELETE, "/api/v1/sites/1/domains/" + DOMAIN, null)).hasStatus(204);
+        assertThat(count("retained_certificates")).isOne();
+
+        assertThat(call(HttpMethod.POST, "/api/v1/sites/1/domains", "{\"domains\":[\"" + DOMAIN + "\"]}"))
+                .hasStatusOk();
+
+        assertThat(kongCertificates()).singleElement().satisfies(entry ->
+                assertThat(entry.get("snis")).isEqualTo(List.of(Map.of("name", "b.example.com"))));
+        assertThat(statusOf(DOMAIN).getState()).isEqualTo(CertificateState.FAILED);
+        assertThat(statusOf(DOMAIN).getLastError()).contains("Kong 拒绝");
+        kong.rejectIfContains = null;
+        makeFailedDue();
+        worker.runOnce();
+        assertThat(acme.issued).isEqualTo(3);
+        assertThat(kongCertificates()).hasSize(2);
     }
 
     @Test
@@ -481,6 +619,22 @@ class CertificateTest extends IntegrationTest {
 
     private CertificateStatus status() {
         return certificates.findStatuses(1).getFirst();
+    }
+
+    private CertificateStatus statusOf(String domain) {
+        return certificates.findStatus(domain).orElseThrow();
+    }
+
+    private String chainOf(String domain) {
+        return jdbc.sql("select chain from certificates where domain = ?").param(domain).query(String.class).single();
+    }
+
+    /**
+     * 还在等 Kong 确认,或者确认后没有清掉旧证书的记录数。
+     */
+    private int unconfirmed() {
+        return jdbc.sql("select count(*) from certificates where unconfirmed or previous_chain is not null")
+                .query(Integer.class).single();
     }
 
     private void makeDue() {

@@ -7,6 +7,7 @@ import com.fairylandfuture.gateway.domain.model.certificate.valueobject.Certific
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.IssuedCertificate;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.RenewalCandidate;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.SiteCertificateStatus;
+import com.fairylandfuture.gateway.domain.model.certificate.valueobject.UnconfirmedCertificate;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
 import com.fairylandfuture.gateway.domain.repository.CertificateRepository;
 import com.fairylandfuture.gateway.infrastructure.persistence.dataobject.certificate.CertificateDO;
@@ -116,6 +117,28 @@ class CertificateRepositoryImpl implements CertificateRepository {
         row.setExpiresAt(expiresAt);
         row.setNextAttemptAt(renewAt);
         certificates.updateIssued(row);
+    }
+
+    @Override
+    public List<UnconfirmedCertificate> findUnconfirmed() {
+        return certificates.selectList(Wrappers.<CertificateDO>lambdaQuery()
+                        .select(CertificateDO::getDomain, CertificateDO::getPreviousChain,
+                                CertificateDO::getPreviousPrivateKey)
+                        .eq(CertificateDO::getUnconfirmed, true).orderByAsc(CertificateDO::getDomain)).stream()
+                .map(row -> new UnconfirmedCertificate(row.getDomain(), row.getPreviousChain() == null ? null
+                        : new IssuedCertificate(row.getDomain(), row.getPreviousChain(),
+                        cipher.decrypt(row.getDomain(), row.getPreviousPrivateKey()))))
+                .toList();
+    }
+
+    @Override
+    public void confirmAll() {
+        certificates.confirmAll();
+    }
+
+    @Override
+    public void rejectUnconfirmed(String domain, String error, Instant nextAttempt) {
+        certificates.rejectUnconfirmed(domain, error, nextAttempt);
     }
 
     @Override

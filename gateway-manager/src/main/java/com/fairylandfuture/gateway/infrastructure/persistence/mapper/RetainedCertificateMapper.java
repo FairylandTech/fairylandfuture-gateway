@@ -28,6 +28,9 @@ public interface RetainedCertificateMapper extends BaseMapper<RetainedCertificat
                     renewal_checked_at = excluded.renewal_checked_at, removed_at = now(), updated_at = now()""")
     void copyFromCertificates(@Param("domains") String[] domains);
 
+    /**
+     * 保留的证书可能从来没有被 Kong 接受过,放回去后同样待 Kong 确认,被拒绝时不再使用。
+     */
     @Insert("""
             with reused as (
                 delete from retained_certificates r using sites s, site_domains d
@@ -36,8 +39,8 @@ public interface RetainedCertificateMapper extends BaseMapper<RetainedCertificat
                   and not exists (select 1 from certificates c where c.domain = d.domain)
                 returning r.*)
             insert into certificates (domain, site_domain, directory, chain, private_key, expires_at,
-                                      next_attempt_at, renewal_checked_at)
-            select domain, domain, directory, chain, private_key, expires_at, next_attempt_at, renewal_checked_at
+                                      next_attempt_at, renewal_checked_at, unconfirmed)
+            select domain, domain, directory, chain, private_key, expires_at, next_attempt_at, renewal_checked_at, true
             from reused""")
     void moveToCertificates(@Param("siteId") long siteId, @Param("removedAfter") Instant removedAfter);
 }
