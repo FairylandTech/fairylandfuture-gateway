@@ -47,6 +47,22 @@ class ChangeQueueTest {
     }
 
     @Test
+    void backgroundChangesWaitPastTheLimit() throws Exception {
+        ChangeQueue queue = new ChangeQueue(Duration.ofSeconds(1));
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            pool.submit(() -> queue.run(this::holdUntilReleased));
+            running.await();
+            Future<String> background = pool.submit(() -> queue.runWithoutLimit(() -> "后台"));
+            awaitWaiting(queue, 1);
+
+            Thread.sleep(1500);
+            assertThat(background).as("超过上限仍在排队").isNotDone();
+            release.countDown();
+            assertThat(background.get(5, TimeUnit.SECONDS)).isEqualTo("后台");
+        }
+    }
+
+    @Test
     void runsWaitingChangesInArrivalOrder() throws Exception {
         ChangeQueue queue = new ChangeQueue(Duration.ofSeconds(10));
         List<Integer> order = new CopyOnWriteArrayList<>();

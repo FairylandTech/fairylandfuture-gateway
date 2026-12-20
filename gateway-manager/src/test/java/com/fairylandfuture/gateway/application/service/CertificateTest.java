@@ -15,7 +15,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.yaml.snakeyaml.Yaml;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.Signature;
@@ -244,15 +246,50 @@ class CertificateTest extends IntegrationTest {
         }
     }
 
+    /**
+     * 签好的证书不能因为 Kong 故障丢失:每次重试都重新签发,会消耗证书机构对同一域名的签发额度。
+     */
     @Test
-    void recordsFailureWhenKongDoesNotLoadTheCertificate() {
+    void keepsCertificateWhileKongIsDownAndAppliesItLater() throws IOException {
         createSite(DOMAIN, "/", "a");
         String before = kong.config;
         kong.mode = Mode.ERROR;
-        worker.runOnce();
-        assertThat(status().getState()).isEqualTo(CertificateState.FAILED);
-        assertThat(status().getLastError()).contains("Kong");
+        for (int i = 0; i < 3; i++) {
+            worker.runOnce();
+            makeFailedDue();
+        }
+
+        assertThat(acme.issued).as("Kong 故障期间只签发一次").isEqualTo(1);
+        assertThat(status().getState()).isEqualTo(CertificateState.ACTIVE);
+        assertThat(status().getLastError()).as("Kong 没有响应不算签发失败").isNull();
         assertThat(kong.config).isEqualTo(before);
+
+        kong.mode = Mode.ACCEPT;
+        reconcile();
+
+        assertThat(kongCertificates()).singleElement()
+                .satisfies(entry -> assertThat(entry.get("snis")).isEqualTo(List.of(Map.of("name", DOMAIN))));
+        assertThat(Files.readString(kongYml())).isEqualTo(kong.config);
+        assertThat(acme.issued).isEqualTo(1);
+    }
+
+    /**
+     * Kong 明确拒绝的证书不能留在配置里,否则之后的所有修改都会被拒绝。
+     */
+    @Test
+    void discardsCertificateRejectedByKong() {
+        createSite(DOMAIN, "/", "a");
+        String before = kong.config;
+        kong.mode = Mode.REJECT;
+        worker.runOnce();
+
+        assertThat(status().getState()).isEqualTo(CertificateState.FAILED);
+        assertThat(status().getLastError()).contains("Kong 拒绝");
+        assertThat(kong.config).isEqualTo(before);
+
+        kong.mode = Mode.ACCEPT;
+        assertThat(createSite("b.example.com", "/", "a")).hasStatus(201);
+        assertThat(kong.config).doesNotContain("certificates:");
     }
 
     @Test
@@ -429,5 +466,12 @@ class CertificateTest extends IntegrationTest {
 
     private void makeDue() {
         jdbc.sql("update certificates set next_attempt_at = now()").update();
+    }
+
+    /**
+     * 只让失败的证书到重试时间,相当于时间过去了一段,还没到续期的时候。
+     */
+    private void makeFailedDue() {
+        jdbc.sql("update certificates set next_attempt_at = now() where last_error is not null").update();
     }
 }

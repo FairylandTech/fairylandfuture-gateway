@@ -42,14 +42,21 @@ class ChangeQueue {
                 throw unavailable("等待其他修改超过 " + maxWait.toSeconds() + " 秒,这次修改没有执行,可以稍后重试");
             }
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw unavailable("等待其他修改时被中断,这次修改没有执行,可以稍后重试");
+            throw interrupted();
         }
+        return runLocked(work);
+    }
+
+    /**
+     * 与 {@link #run} 相同,但不限等待时间。用于后台任务:没有调用方在等,放弃的代价又比等待大。
+     */
+    <T> T runWithoutLimit(Supplier<T> work) {
         try {
-            return work.get();
-        } finally {
-            lock.unlock();
+            lock.lockInterruptibly();
+        } catch (InterruptedException e) {
+            throw interrupted();
         }
+        return runLocked(work);
     }
 
     /**
@@ -57,6 +64,19 @@ class ChangeQueue {
      */
     int waiting() {
         return lock.getQueueLength();
+    }
+
+    private <T> T runLocked(Supplier<T> work) {
+        try {
+            return work.get();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private DomainException interrupted() {
+        Thread.currentThread().interrupt();
+        return unavailable("等待其他修改时被中断,这次修改没有执行,可以稍后重试");
     }
 
     private DomainException unavailable(String message) {

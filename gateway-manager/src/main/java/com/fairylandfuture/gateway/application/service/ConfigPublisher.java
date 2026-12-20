@@ -81,6 +81,32 @@ public class ConfigPublisher {
     }
 
     /**
+     * 在后台保存不能丢的修改,例如刚签好的证书:丢了只能重新向证书机构申请,会消耗签发额度。与 change 的区别:
+     * 排队不限时间,没有调用方在等;Kong 没有响应时照常提交,由 {@link #reconcile} 补发。
+     * Kong 明确拒绝时仍然回滚并抛出异常:被拒绝的内容留在配置里,之后的所有修改都会被拒绝。
+     *
+     * @return Kong 是否已经加载。false 表示已经保存,等待补发
+     */
+    public boolean changeDurably(Runnable change) {
+        long start = System.nanoTime();
+        return Boolean.TRUE.equals(queue.runWithoutLimit(() -> transaction.execute(status -> {
+            lock.acquire();
+            long locked = System.nanoTime();
+            change.run();
+            constraints.check();
+            try {
+                proxy.apply(snapshot());
+            } catch (ProxyUnavailableException e) {
+                log.warn("Kong 没有响应,修改照常保存,由自动修复补发:{}", e.getMessage());
+                return false;
+            }
+            log.info("配置已下发,等待其他修改 {} ms,处理 {} ms",
+                    Elapsed.millisBetween(start, locked), Elapsed.millisSince(locked));
+            return true;
+        })));
+    }
+
+    /**
      * 处理超时但实际已生效、提交前断电、Kong 被重启等情况。
      */
     public void reconcile() {

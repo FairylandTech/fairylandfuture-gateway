@@ -2,7 +2,6 @@ package com.fairylandfuture.gateway.application.service;
 
 import com.fairylandfuture.gateway.common.exception.CertificateAuthorityException;
 import com.fairylandfuture.gateway.common.exception.ProxyRejectedException;
-import com.fairylandfuture.gateway.common.exception.ProxyUnavailableException;
 import com.fairylandfuture.gateway.common.support.Pem;
 import com.fairylandfuture.gateway.common.trace.Trace;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.IssuedCertificate;
@@ -119,18 +118,21 @@ public class CertificateIssuer {
             X509Certificate leaf = issued.leaf();
             Instant expiresAt = leaf.getNotAfter().toInstant();
             Instant renewAt = RenewalPolicy.firstRenewal(domain, leaf, suggestRenewal(domain, leaf));
-            publisher.change(() -> {
-                certificates.saveIssued(issued, authority.directory(), expiresAt, renewAt);
-                return null;
-            });
-            log.info("{} 的证书已签发,{} 到期,计划 {} 续期", domain, expiresAt, renewAt);
+            // Kong 没有响应时证书照常保存,不算失败:回滚后只能重新签发
+            if (publisher.changeDurably(
+                    () -> certificates.saveIssued(issued, authority.directory(), expiresAt, renewAt))) {
+                log.info("{} 的证书已签发,{} 到期,计划 {} 续期", domain, expiresAt, renewAt);
+            } else {
+                log.warn("{} 的证书已签发并保存,{} 到期,计划 {} 续期。Kong 没有响应,由自动修复下发",
+                        domain, expiresAt, renewAt);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             fail(domain, "签发被中断", null);
         } catch (CertificateAuthorityException e) {
             fail(domain, e.getMessage(), e.getRetryAfter());
-        } catch (ProxyRejectedException | ProxyUnavailableException e) {
-            fail(domain, "证书已签发,但没能在 Kong 生效:" + e.getMessage(), null);
+        } catch (ProxyRejectedException e) {
+            fail(domain, "证书已签发,但 Kong 拒绝了它,没有保存:" + e.getMessage(), null);
         } catch (RuntimeException e) {
             log.error("{} 的证书签发出现未预期的错误", domain, e);
             fail(domain, "内部错误,详情见 manager 日志", null);

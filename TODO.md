@@ -20,7 +20,7 @@
 
 ### 2. Kong 没有响应时,已经签好的证书会丢失
 
-- [ ] 修复
+- [x] 修复
 
 **位置**:`application/service/CertificateIssuer.java` 的 `issue()`
 
