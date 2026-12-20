@@ -52,7 +52,6 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: gateway-manager/Dockerfile
           platforms: linux/amd64,linux/arm64
           # 来自 fork 的 PR 没有推送权限,只检查能否构建
           push: ${{ !github.event.pull_request.head.repo.fork }}

@@ -26,7 +26,7 @@ gateway 仓库默认在同级目录 `../fairylandfuture-gateway`(远程是 `Fair
 | `../fairylandfuture-gateway/docs/operations.md` | “管理域名”“单独部署的管理前端”两节:前端怎么被接入和访问 |
 | `../fairylandfuture-gateway/deploy/dev/docker-compose.yml` | `admin-web` 服务:端口、网络、镜像名、环境变量 |
 | `../fairylandfuture-gateway/.github/workflows/manager-image.yml` | 镜像发布的触发条件和标签规则,前端与它保持一致 |
-| `../fairylandfuture-gateway/gateway-manager/Dockerfile` | Dockerfile 的写法和注释风格 |
+| `../fairylandfuture-gateway/Dockerfile` | Dockerfile 的写法和注释风格 |
 | `../fairylandfuture-gateway/docs/plugin-design.md` | 插件继承的设计,后端已经实现。接口和行为以 `docs/api.md` 的“访问控制”为准 |
 | `git -C ../fairylandfuture-gateway show 144f852^:gateway-manager/src/main/resources/static/ui/app.js` | 已删除的旧管理页面。新页面要覆盖它的全部功能,文案和校验可以参考 |
 

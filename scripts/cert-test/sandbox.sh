@@ -8,15 +8,14 @@ ADMIN=admin.cert-test.example
 
 sandbox_create() { # sandbox_create <目录>,复制运行所需的文件。部署目录是 <目录>/deploy/dev
   mkdir -p "$1/gateway-common" "$1/gateway-manager" "$1/deploy/dev"
-  cp pom.xml .dockerignore "$1/"
+  cp pom.xml Dockerfile .dockerignore "$1/"
   # 不复制本机安装的 .env、data 和 backups
   cp deploy/dev/*.sh deploy/dev/*.sql deploy/dev/docker-compose.yml deploy/dev/.env.example "$1/deploy/dev/"
   cp -R deploy/dev/nginx "$1/deploy/dev/"
   cp scripts/cert-test/docker-compose.pebble.yml scripts/cert-test/pebble.json scripts/cert-test/admin-web.conf \
     "$1/deploy/dev/"
   cp -R gateway-common/pom.xml gateway-common/src "$1/gateway-common/"
-  cp -R gateway-manager/pom.xml gateway-manager/lombok.config gateway-manager/Dockerfile gateway-manager/src \
-    "$1/gateway-manager/"
+  cp -R gateway-manager/pom.xml gateway-manager/lombok.config gateway-manager/src "$1/gateway-manager/"
 }
 
 sandbox_env() { # sandbox_env <目录>,其余设置由 install.sh 生成

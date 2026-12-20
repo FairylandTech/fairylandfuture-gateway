@@ -1,4 +1,4 @@
-# 在项目根目录构建,需要父 pom 和 gateway-common 模块。
+# manager 的镜像。构建时需要父 pom 和 gateway-common 模块,所以放在项目根目录
 # 测试不在这里运行:内嵌 Postgres 不能以 root 启动。提交前在本地执行 mvn test
 # jar 与 CPU 架构无关,只在构建机器的架构上编译一次,多架构镜像共用
 FROM --platform=$BUILDPLATFORM maven:3.10-eclipse-temurin-25 AS build
