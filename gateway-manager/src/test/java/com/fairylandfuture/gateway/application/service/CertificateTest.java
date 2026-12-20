@@ -205,10 +205,29 @@ class CertificateTest extends IntegrationTest {
     void reissuesAfterSwitchingCertificateAuthority() {
         createSite(DOMAIN, "/", "a");
         worker.runOnce();
-        jdbc.sql("update certificates set directory = 'acme://old'").update();
+        switchCertificateAuthority();
         worker.runOnce();
         assertThat(acme.issued).isEqualTo(2);
         assertThat(acme.replaces).as("旧证书不属于当前机构").isEmpty();
+    }
+
+    /**
+     * 申请前已经推迟了下次时间,更换证书机构后也要遵守:申请途中重启,不能马上再申请。
+     */
+    @Test
+    void restartDuringReissueAfterSwitchingCertificateAuthorityWaits() {
+        createSite(DOMAIN, "/", "a");
+        worker.runOnce();
+        switchCertificateAuthority();
+        assertThat(certificates.markAttempt(DOMAIN, in(Duration.ofMinutes(15)))).isTrue(); // 开始申请后重启
+
+        worker.runOnce();
+        assertThat(acme.issued).as("15 分钟内不再申请").isEqualTo(1);
+
+        passMinutes(16);
+        worker.runOnce();
+        assertThat(acme.issued).isEqualTo(2);
+        assertThat(status().getState()).isEqualTo(CertificateState.ACTIVE);
     }
 
     @Test
@@ -466,6 +485,25 @@ class CertificateTest extends IntegrationTest {
 
     private void makeDue() {
         jdbc.sql("update certificates set next_attempt_at = now()").update();
+    }
+
+    /**
+     * 当前的证书改为另一个证书机构签发的,像从测试环境换到正式环境。测试环境的证书是一段时间以前申请的。
+     */
+    private void switchCertificateAuthority() {
+        jdbc.sql("update certificates set directory = 'acme://old', last_attempt_at = now() - interval '1 hour'")
+                .update();
+    }
+
+    /**
+     * 相当于过去了几分钟:上次申请和下次申请的时间都提前。
+     */
+    private void passMinutes(int minutes) {
+        jdbc.sql("""
+                update certificates
+                set last_attempt_at = last_attempt_at - make_interval(mins => ?),
+                    next_attempt_at = next_attempt_at - make_interval(mins => ?)""")
+                .param(minutes).param(minutes).update();
     }
 
     /**

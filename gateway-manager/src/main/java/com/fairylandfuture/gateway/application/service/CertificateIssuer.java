@@ -83,7 +83,8 @@ public class CertificateIssuer {
         certificates.findRenewalCandidates(
                         authority.directory(), Instant.now().minus(RenewalPolicy.CHECK_INTERVAL))
                 .forEach(this::updateRenewalTime);
-        withCorrectDns(certificates.findDue(authority.directory())).forEach(this::issue);
+        withCorrectDns(certificates.findDue(authority.directory(), Instant.now().minus(RenewalPolicy.MIN_RETRY_INTERVAL)))
+                .forEach(this::issue);
     }
 
     /**

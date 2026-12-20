@@ -50,9 +50,10 @@ public interface CertificateRepository {
     void removeFormerAdminDomains(String adminDomain);
 
     /**
-     * 需要签发或续期的域名。更换证书机构(如从测试环境换到正式环境)后,旧证书立即重新签发。
+     * 需要签发或续期的域名。更换证书机构(如从测试环境换到正式环境)后,旧证书立即重新签发,
+     * 但在 attemptedBefore 之后申请过的要等到下次申请时间,避免申请途中重启后连续申请。
      */
-    List<String> findDue(String directory);
+    List<String> findDue(String directory, Instant attemptedBefore);
 
     /**
      * 由指定证书机构签发的当前证书。

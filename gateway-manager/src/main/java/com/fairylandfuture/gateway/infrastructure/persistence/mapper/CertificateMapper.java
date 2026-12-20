@@ -98,11 +98,18 @@ public interface CertificateMapper extends BaseMapper<CertificateDO> {
             where site_domain is null and domain is distinct from #{adminDomain,jdbcType=VARCHAR}::text""")
     void deleteFormerAdminDomains(@Param("adminDomain") String adminDomain);
 
+    /**
+     * 到了下次申请时间,或者证书由其他机构签发、没有失败、在 attemptedBefore 之后没有申请过。
+     * 申请前 markAttempt 推迟了下次时间,但更换机构的证书不看这个时间,要另外检查上次申请的时间,
+     * 否则申请途中重启后会马上再申请。
+     */
     @Select("""
             select domain from certificates
-            where next_attempt_at <= now() or (directory <> #{directory} and last_error is null)
+            where next_attempt_at <= now()
+               or (directory <> #{directory} and last_error is null
+                   and (last_attempt_at is null or last_attempt_at <= #{attemptedBefore}))
             order by next_attempt_at, domain""")
-    List<String> selectDue(String directory);
+    List<String> selectDue(@Param("directory") String directory, @Param("attemptedBefore") Instant attemptedBefore);
 
     @Update("""
             update certificates

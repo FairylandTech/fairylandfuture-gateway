@@ -186,7 +186,7 @@ docker exec -i "$(docker ps -q --filter label=com.docker.compose.project=gateway
 2. 阅读 [Let's Encrypt 服务条款](https://letsencrypt.org/repository/),同意后在 `.env` 中设置 `ACME_TERMS_AGREED=true`
    ,再运行 `./deploy/dev/install.sh`。
 3. 查看[状态](api.md#接口列表):`GET /api/v1/sites/{id}/certificates`。此时使用测试环境,浏览器会提示证书不受信任,这是正常的。
-4. 状态变为 `ACTIVE` 后,设置 `ACME_DIRECTORY=acme://letsencrypt.org` 并运行 `./deploy/dev/install.sh`,所有证书会自动换成正式证书。
+4. 状态变为 `ACTIVE` 后,设置 `ACME_DIRECTORY=acme://letsencrypt.org` 并运行 `./deploy/dev/install.sh`,所有证书会自动换成正式证书。15 分钟内申请过的域名,等满 15 分钟再换。
 
 先用测试环境,是因为正式环境的失败次数和签发数量都有限制。
 

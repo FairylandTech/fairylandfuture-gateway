@@ -89,8 +89,8 @@ class CertificateRepositoryImpl implements CertificateRepository {
     }
 
     @Override
-    public List<String> findDue(String directory) {
-        return certificates.selectDue(directory);
+    public List<String> findDue(String directory, Instant attemptedBefore) {
+        return certificates.selectDue(directory, attemptedBefore);
     }
 
     @Override

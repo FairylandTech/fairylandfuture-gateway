@@ -36,7 +36,7 @@
 
 ### 3. 切换证书机构后,反复重启会连续申请证书
 
-- [ ] 修复
+- [x] 修复
 
 **位置**:`infrastructure/persistence/mapper/CertificateMapper.java` 的 `selectDue()`
 
