@@ -12,12 +12,18 @@ import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,6 +32,8 @@ class AccessTest extends IntegrationTest {
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
     RequestMappingHandlerMapping mappings;
+    @Autowired
+    DataSource dataSource;
 
     private long aliceId;
     private String alice;
@@ -301,6 +309,40 @@ class AccessTest extends IntegrationTest {
         assertThat(call(HttpMethod.POST, "/api/v1/users", "{\"name\":\"A b\",\"role\":\"USER\"}")).hasStatus(422);
         assertThat(call(HttpMethod.POST, "/api/v1/users", "{\"name\":\"x\",\"role\":\"ROOT\"}")).hasStatus(400);
         assertThat(get(KEY, "/users/99")).hasStatus(404);
+    }
+
+    /**
+     * 先查询再插入挡不住同时提交的请求,由唯一约束保证只创建一个,其余的也要返回 409 而不是 500。
+     */
+    @Test
+    void onlyOneConcurrentRequestCreatesTheUser() throws Exception {
+        List<Future<Integer>> results;
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            try (Connection lock = dataSource.getConnection(); Statement statement = lock.createStatement()) {
+                // 挡住插入、不挡查询:8 个请求都查到没有重名,再一起插入
+                lock.setAutoCommit(false);
+                statement.execute("lock table users in share mode");
+                results = IntStream.range(0, 8).mapToObj(i -> pool.submit(() -> call(HttpMethod.POST, "/api/v1/users",
+                        "{\"name\":\"carol\",\"role\":\"USER\"}").getResponse().getStatus())).toList();
+                awaitBlockedInserts(8);
+                lock.commit();
+            }
+        }
+        assertThat(results.stream().map(Future::resultNow).sorted())
+                .containsExactly(201, 409, 409, 409, 409, 409, 409, 409);
+        assertThat(jdbc.sql("select count(*) from users where name = 'carol'").query(Integer.class).single())
+                .isEqualTo(1);
+    }
+
+    private void awaitBlockedInserts(int count) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (jdbc.sql("""
+                        select count(*) from pg_stat_activity
+                        where wait_event_type = 'Lock' and query ilike 'insert into users%'""")
+                .query(Integer.class).single() < count) {
+            assertThat(System.nanoTime() - deadline).as("请求没有都等在插入上").isNegative();
+            Thread.sleep(10);
+        }
     }
 
     @Test

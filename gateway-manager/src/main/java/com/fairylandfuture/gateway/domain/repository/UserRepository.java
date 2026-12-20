@@ -23,7 +23,7 @@ public interface UserRepository {
     Optional<UserDomain> findByName(String name);
 
     /**
-     * 返回新用户的编号。
+     * 返回新用户的编号。用户名已存在时抛出冲突异常。
      */
     long add(UserDomain user);
 

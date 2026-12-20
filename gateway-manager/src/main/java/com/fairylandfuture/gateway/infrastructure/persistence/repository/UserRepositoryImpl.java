@@ -9,6 +9,7 @@ import com.fairylandfuture.gateway.infrastructure.persistence.dataobject.user.Us
 import com.fairylandfuture.gateway.infrastructure.persistence.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -61,7 +62,11 @@ class UserRepositoryImpl implements UserRepository {
         row.setName(user.getName());
         row.setRole(user.getRole());
         row.setEnabled(user.isEnabled());
-        users.insert(row);
+        try {
+            users.insert(row);
+        } catch (DuplicateKeyException e) { // 同时创建同名用户时,先查询再插入挡不住,由唯一约束保证
+            throw DomainException.conflict("用户名已存在:" + user.getName());
+        }
         return row.getId();
     }
 

@@ -50,7 +50,7 @@
 
 ### 4. 同时创建同名用户时返回 500
 
-- [ ] 修复
+- [x] 修复
 
 **位置**:`application/service/UserServiceApplication.java` 的 `create()`
 

@@ -33,6 +33,7 @@ public class UserServiceApplication {
     }
 
     public UserResult create(String name, UserRole role) {
+        // 常见的重名在这里发现;同时提交的同名请求由 users.add 按唯一约束拒绝
         if (users.findByName(name).isPresent()) {
             throw DomainException.conflict("用户名已存在:" + name);
         }
