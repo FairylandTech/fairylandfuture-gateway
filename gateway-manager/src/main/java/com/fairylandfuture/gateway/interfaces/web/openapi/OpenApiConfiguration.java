@@ -52,7 +52,7 @@ class OpenApiConfiguration {
                         | `413` | 上传的 zip 过大 |
                         | `422` | 内容不合法,或 Kong 校验未通过 |
                         | `500` | 内部错误。用返回的 `traceId` 查 manager 日志 |
-                        | `503` | Kong 未响应,修改已回滚 |
+                        | `503` | Kong 未响应,修改已回滚;或等待其他修改超过 30 秒,修改没有执行。都可以稍后重试 |
 
                         出错时用 `errorCode` 判断原因,不要匹配 `message`,它的文字可能会改。以后可能增加新的错误码。
 
@@ -73,6 +73,7 @@ class OpenApiConfiguration {
                         | `RELEASE_NOT_FOUND` | `404` | 版本不存在 |
                         | `KONG_REJECTED` | `422` | Kong 校验未通过,修改已回滚 |
                         | `KONG_UNAVAILABLE` | `503` | Kong 未响应,修改已回滚,可以重试 |
+                        | `CHANGE_QUEUE_TIMEOUT` | `503` | 修改依次执行,等待其他修改超过 30 秒,这次修改没有执行,可以重试。`maxWaitSeconds`:等待的上限 |
                         | `VALIDATION_FAILED` | `422` | 其他内容不合法的情况 |
                         | `CONFLICT` | `409` | 其他冲突,如名称重复 |
                         | `BAD_REQUEST` `UNAUTHORIZED` `FORBIDDEN` `NOT_FOUND` `METHOD_NOT_ALLOWED` `UNSUPPORTED_MEDIA_TYPE` `INTERNAL_ERROR` | 与名称对应 | 通用错误 |

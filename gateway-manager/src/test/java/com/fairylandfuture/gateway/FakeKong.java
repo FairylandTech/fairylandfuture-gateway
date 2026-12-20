@@ -6,10 +6,13 @@ import org.springframework.util.DigestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 模拟 Kong 管理接口的 /config 和 /status。
@@ -21,6 +24,15 @@ public class FakeKong {
     public volatile Mode mode = Mode.ACCEPT;
     public volatile String config = "";
     public volatile int loads;
+    /**
+     * 每次加载配置前等待的时间,模拟响应慢的 Kong。
+     */
+    public volatile Duration delay = Duration.ZERO;
+    /**
+     * 收到的加载请求数,包括还在处理的。
+     */
+    public final AtomicInteger requests = new AtomicInteger();
+
     FakeKong() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
@@ -46,6 +58,8 @@ public class FakeKong {
         mode = Mode.ACCEPT;
         loads = 0;
         config = "";
+        delay = Duration.ZERO;
+        requests.set(0);
     }
 
     /**
@@ -59,6 +73,13 @@ public class FakeKong {
     }
 
     private void load(HttpExchange exchange) throws IOException {
+        requests.incrementAndGet();
+        try {
+            Thread.sleep(delay);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("加载被中断");
+        }
         String text = JSON.readTree(exchange.getRequestBody()).get("config").asString();
         Mode current = mode;
         if (current == Mode.ACCEPT || current == Mode.ERROR_AFTER_LOADING) {

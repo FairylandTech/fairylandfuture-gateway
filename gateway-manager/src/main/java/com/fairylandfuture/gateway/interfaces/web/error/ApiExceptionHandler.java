@@ -53,6 +53,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case INVALID -> HttpStatus.UNPROCESSABLE_CONTENT;
             case TOO_LARGE -> HttpStatus.CONTENT_TOO_LARGE;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
         log.info("请求被拒绝,{}:{}", e.getCode(), LogText.singleLine(e.getMessage()));
         return error(status, e.getCode(), e.getMessage(), e.getDetails());

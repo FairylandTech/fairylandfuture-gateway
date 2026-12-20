@@ -34,5 +34,9 @@ public enum ErrorCode {
     PACKAGE_INVALID,
 
     KONG_REJECTED,
-    KONG_UNAVAILABLE
+    KONG_UNAVAILABLE,
+    /**
+     * 等待其他修改超过上限,这次修改没有执行。
+     */
+    CHANGE_QUEUE_TIMEOUT
 }

@@ -1,6 +1,7 @@
 package com.fairylandfuture.gateway;
 
 import com.fairylandfuture.gateway.FakeKong.Mode;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -9,8 +10,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -211,6 +214,52 @@ class GatewayApiTest extends IntegrationTest {
                     "sites/1/certificates", "sites/1/releases")) {
                 assertThat(call(HttpMethod.GET, "/api/v1/" + uri, null)).hasStatusOk();
             }
+        }
+    }
+
+    /**
+     * 排队的修改不能占满连接池:查询和用户密钥的登录都要查数据库。
+     */
+    @Test
+    void queriesStayFastWhileChangesWaitForSlowKong() throws Exception {
+        String userKey = createUserKey("alice");
+        kong.delay = Duration.ofSeconds(3);
+        try (var pool = Executors.newFixedThreadPool(12)) {
+            List<Future<Integer>> changes = IntStream.range(0, 12).mapToObj(i -> pool.submit(
+                    () -> createUpstream("slow-" + i, "slow:80").getResponse().getStatus())).toList();
+            awaitKongRequest();
+            Thread.sleep(300); // 其余修改都已开始等待
+
+            for (String key : List.of(KEY, userKey)) {
+                long start = System.nanoTime();
+                assertThat(callAs(key, HttpMethod.GET, "/api/v1/sites", null)).hasStatusOk();
+                assertThat(Duration.ofNanos(System.nanoTime() - start)).as("查询不等待排队的修改")
+                        .isLessThan(Duration.ofSeconds(1));
+            }
+            assertThat(kong.loads).as("查询时第一个修改还在等待 Kong").isZero();
+
+            kong.delay = Duration.ZERO;
+            assertThat(changes).allSatisfy(change -> assertThat(change.get()).isEqualTo(201));
+        }
+        assertThat(count("upstreams")).isEqualTo(12);
+    }
+
+    private String createUserKey(String name) {
+        int id = JsonPath.read(text(call(HttpMethod.POST, "/api/v1/users", """
+                {"name":"%s","role":"USER"}""".formatted(name))), "$.data.id");
+        return JsonPath.read(text(call(HttpMethod.POST, "/api/v1/users/" + id + "/api-keys", "{\"name\":\"k\"}")),
+                "$.data.key");
+    }
+
+    private static String text(MvcTestResult result) {
+        return new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private void awaitKongRequest() throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (kong.requests.get() == 0) {
+            assertThat(System.nanoTime() - deadline).as("修改没有到达 Kong").isNegative();
+            Thread.sleep(10);
         }
     }
 

@@ -66,7 +66,14 @@ public class DomainException extends RuntimeException {
         return new DomainException(Type.TOO_LARGE, code, message, details);
     }
 
+    /**
+     * 暂时不能处理,没有做任何修改,调用方可以稍后重试。
+     */
+    public static DomainException unavailable(ErrorCode code, String message, Map<String, Object> details) {
+        return new DomainException(Type.UNAVAILABLE, code, message, details);
+    }
+
     public enum Type {
-        NOT_FOUND, CONFLICT, FORBIDDEN, INVALID, TOO_LARGE
+        NOT_FOUND, CONFLICT, FORBIDDEN, INVALID, TOO_LARGE, UNAVAILABLE
     }
 }

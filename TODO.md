@@ -6,7 +6,7 @@
 
 ### 1. Kong 响应慢时,整个管理 API 不可用
 
-- [ ] 修复
+- [x] 修复
 
 **位置**:`application/service/ConfigPublisher.java` 的 `change()`
 

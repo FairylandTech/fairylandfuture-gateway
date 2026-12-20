@@ -233,7 +233,7 @@ features/sites/
 - 按 `errorCode` 显示当前语言的说明。`docs/api.md` 的“错误码”一节列出的每一个都要有对应的翻译。不认识的 `errorCode` 显示通用说明,并附上后端的 `message`。
 - 能对应到字段时,标在字段上。例如 `DOMAIN_CONFLICT` 的 `details.domains` 标出哪些域名冲突,`UPSTREAM_NOT_FOUND` 标到对应的规则。
 - `RETRY_COOLDOWN` 用 `details.retryAt` 显示什么时候可以重试。
-- `KONG_UNAVAILABLE`(503)说明修改已经回滚,可以重试。`KONG_REJECTED`(422)说明修改已经回滚,需要调整内容。
+- `KONG_UNAVAILABLE`(503)说明修改已经回滚,可以重试。`CHANGE_QUEUE_TIMEOUT`(503)说明前面排队的修改太多,这次修改没有执行,可以稍后重试。`KONG_REJECTED`(422)说明修改已经回滚,需要调整内容。
 - 500 和不认识的错误显示 `traceId`,可以一键复制。
 - 修改类请求不自动重试。查询类请求可以有限地重试,4xx 不重试。
 

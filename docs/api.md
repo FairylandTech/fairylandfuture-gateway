@@ -593,7 +593,7 @@ POST /api/v1/users/2/api-keys
 | `413`  | 上传的 zip 过大                                |
 | `422`  | 内容不合法(包括 zip 的内容和插件的配置),生成的 Kong 配置过大,或 Kong 校验未通过 |
 | `500`  | 内部错误。用返回的 `traceId` 查 manager 日志   |
-| `503`  | Kong 未响应,修改已回滚                         |
+| `503`  | Kong 未响应,修改已回滚;或等待其他修改超过 30 秒,修改没有执行。都可以稍后重试 |
 
 每个响应都带有 `X-Trace-Id`,用法见[日志](operations.md#日志)。
 
@@ -616,6 +616,7 @@ POST /api/v1/users/2/api-keys
 | `RELEASE_NOT_FOUND`      | `404`        | 版本不存在                                   |                                                    |
 | `KONG_REJECTED`          | `422`        | Kong 校验未通过,修改已回滚                  |                                                    |
 | `KONG_UNAVAILABLE`       | `503`        | Kong 未响应,修改已回滚,可以重试            |                                                    |
+| `CHANGE_QUEUE_TIMEOUT`   | `503`        | 修改依次执行,等待其他修改超过 30 秒,这次修改没有执行,可以重试 | `maxWaitSeconds`:等待的上限               |
 
 没有单独错误码的情况使用通用的 `VALIDATION_FAILED`(422)、`CONFLICT`(409)、`BAD_REQUEST`、`UNAUTHORIZED`、`FORBIDDEN`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`UNSUPPORTED_MEDIA_TYPE` 和 `INTERNAL_ERROR`。以后可能增加新的错误码。
 
@@ -636,3 +637,4 @@ POST /api/v1/users/2/api-keys
 | 跨域的来源、请求头       | 各 50 项                     | 不能调整                |
 | 请求大小限制的上限       | 最大 1024 MB                 | 不能调整                |
 | 提交给 Kong 的配置       | 64 MiB(包含 YAML 的 JSON 请求体),超过时修改不保存 | 不能调整 |
+| 修改排队等待             | 30 秒,超过时返回 503,修改不执行 | 不能调整 |

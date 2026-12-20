@@ -1,6 +1,8 @@
 package com.fairylandfuture.gateway.application.service;
 
 import com.fairylandfuture.gateway.application.contract.result.ProxyStatus;
+import com.fairylandfuture.gateway.common.enums.ErrorCode;
+import com.fairylandfuture.gateway.common.exception.DomainException;
 import com.fairylandfuture.gateway.common.exception.ProxyUnavailableException;
 import com.fairylandfuture.gateway.common.support.Elapsed;
 import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginSnapshot;
@@ -27,6 +29,7 @@ import java.util.function.Supplier;
 
 /**
  * 保证数据库、Kong 和 kong.yml 三者一致。数据库是唯一的数据来源。
+ * 修改依次执行:先在进程内排队,轮到自己时才开始事务,再取数据库的咨询锁作为额外保护。
  */
 @Slf4j
 @Service
@@ -44,10 +47,12 @@ public class ConfigPublisher {
     private final PluginResolver resolver;
     private final AdminHost adminDomain;
     private final ProxyServer proxy;
+    private final ChangeQueue queue = new ChangeQueue(ChangeQueue.MAX_WAIT);
 
     /**
      * 执行一次修改并让它在 Kong 生效。所有影响 Kong 配置的修改都要经过这里。
      * 修改失败或 Kong 不接受时,数据库回滚并抛出异常。
+     * 排队超过 {@link ChangeQueue#MAX_WAIT} 时不执行,抛出 {@link DomainException.Type#UNAVAILABLE}。
      */
     public <T> T change(Supplier<T> change) {
         return change(change, result -> true);
@@ -58,7 +63,8 @@ public class ConfigPublisher {
      */
     public <T> T change(Supplier<T> change, Predicate<T> changed) {
         long start = System.nanoTime();
-        return transaction.execute(status -> {
+        // 排队时不占用数据库连接,轮到自己才开始事务
+        return queue.run(() -> transaction.execute(status -> {
             lock.acquire();
             long locked = System.nanoTime();
             T result = change.get();
@@ -71,7 +77,7 @@ public class ConfigPublisher {
             log.info("配置已下发,等待其他修改 {} ms,处理 {} ms",
                     Elapsed.millisBetween(start, locked), Elapsed.millisSince(locked));
             return result;
-        });
+        }));
     }
 
     /**
@@ -79,12 +85,18 @@ public class ConfigPublisher {
      */
     public void reconcile() {
         try {
-            transaction.executeWithoutResult(status -> {
+            queue.run(() -> transaction.execute(status -> {
                 lock.acquire();
                 proxy.reconcile(snapshot());
-            });
+                return null;
+            }));
         } catch (ProxyUnavailableException e) {
             log.warn("无法连接 Kong,稍后重试:{}", e.getMessage());
+        } catch (DomainException e) {
+            if (e.getCode() != ErrorCode.CHANGE_QUEUE_TIMEOUT) {
+                throw e;
+            }
+            log.warn("排队的修改太多,这次不检查 Kong 的配置,稍后重试");
         }
     }
 
