@@ -2,7 +2,7 @@ package com.fairylandfuture.gateway.interfaces.web.error;
 
 import com.fairylandfuture.gateway.common.enums.ErrorCode;
 import com.fairylandfuture.gateway.common.exception.DomainException;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

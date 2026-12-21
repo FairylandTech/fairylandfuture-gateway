@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.service.SystemServiceApplication;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.system.SystemStatusResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -105,7 +105,7 @@ git pull
 
 只更新 manager 时网站访问不中断;Kong 的镜像或设置有变化时会短暂中断。manager 启动时会自动添加缺少的表和字段,不能直接退回旧版本;需要退回时,用更新前的备份恢复。
 
-以前的版本用 Flyway 管理表结构。更新后它的记录表 `flyway_schema_history` 会留在数据库里,不再使用,可以不处理。
+只支持从 0.2.3 更新。更早的版本要先更新到 0.2.3(提交 `9b057e4`),按那个版本的 `docs/operations.md` 操作,确认正常后再更新到新版本。`deploy/dev/install.sh` 发现项目根目录有 0.2.2 或更早版本的 `.env` 时会拒绝执行,不影响正在运行的网关。
 
 ### 升级到 0.3.0
 
@@ -120,64 +120,6 @@ git pull
 - 修改站点时,不传 `ruleId` 的调用方仍按路径对应原有的规则,不用修改。
 
 升级前按[备份和迁移](#备份和迁移)备份。最好先在备份的副本上启动新版本,比较升级前后的路由、插件、鉴权和限流。上线后确认系统状态里 Kong 与数据库已同步,再开放修改。
-
-### 升级到 0.2.3
-
-- **源码目录的部署移到了 `deploy/dev`。** `.env`、`data` 和 `backups` 从项目根目录移到 `deploy/dev`,manager 改为用本地代码构建,不再下载发布的镜像,`.env` 里的 `MANAGER_VERSION` 不再起作用。要使用发布的镜像,改用 `deploy/prod`。升级步骤:
-
-  ```bash
-  ./deploy/backup.sh       # 旧版本的脚本,git pull 之后就没有了
-  git pull
-  ./deploy/dev/install.sh
-  ```
-
-  `install.sh` 发现项目根目录有旧的 `.env` 时,先构建 manager,再停止全部容器,把 `.env`、`data` 和 `backups` 移到 `deploy/dev`,然后重新启动。网站会短暂中断。用 `crontab` 定时备份的,要改为 `cd /path/to/fairylandfuture-gateway && ./deploy/dev/backup.sh --keep 7 >> deploy/dev/backups/backup.log 2>&1`。以后的 `docker compose` 命令都要在 `deploy/dev` 里执行。
-- **容器和网络改名。** 默认的容器名前缀从 `fairyland-gateway` 改为 `fairylandfuture-gateway`,例如 `fairylandfuture-gateway-kong`,升级时所有容器会重建一次,网站短暂中断。已安装的网关继续使用原来的 `fairyland-gateway-net` 网络(`install.sh` 和 `start.sh` 会把它写进 `.env` 的 `GATEWAY_NET`),后端容器不用改。新安装的网关使用 `fairylandfuture-gateway-net`。
-- **manager 不再自带管理页面。** 打开 `http://127.0.0.1:8088/` 会返回 401,管理域名的首页返回 404。管理页面改为[单独部署的管理前端](#单独部署的管理前端),前端可用之前,用 API 或 [Swagger 文档](#管理页面)管理。
-- 管理域名不再转发首页和 `/ui/` 下除 API 文档以外的路径,Kong 的配置有变化,升级后会重新下发一次,网站不中断。没有设置管理域名时,Kong 的配置与以前相同。已有的 `.env` 不用修改。
-- 启用了[单独部署的管理前端](#单独部署的管理前端)时,管理域名除 `/api/`、API 文档和证书验证以外的路径都转给前端,不再只转发首页和 `/ui/`。已经用 `latest` 镜像启用了前端的网关,升级后会再重新下发一次 Kong 配置,网站不中断。
-
-用 `start.sh` 部署、并且要启用它时,先用新版本的 `deploy/prod` 覆盖服务器上的文件(保留 `.env`),再运行 `start.sh`。只更新 manager 镜像时,`.env` 里的新设置不起作用。
-
-### 升级到 0.2.2
-
-除了 manager 镜像,`docker-compose.yml` 和 nginx 的配置也有修改。用 `start.sh` 部署时,要先用新版本的 `deploy/prod` 覆盖服务器上的文件(保留 `.env`),再运行 `start.sh`。只更新镜像时,`/docs` 到 `/docs/` 的跳转会返回 404。Kong 的设置有变化,会重建一次,网站短暂中断。
-
-升级前检查下面两项:
-
-- **规则按完整的路径段匹配。** 以前 `/api` 也会匹配 `/api-v2`,现在只匹配 `/api` 和 `/api/…`。依赖以前行为的站点要为其他路径单独添加规则。
-- **新建的静态规则会去掉路径前缀。** 已有的规则不变。以前为 `/docs/` 规则准备的 zip 要把文件放在 `docs` 目录里,新建的规则不需要。需要以前的方式时,设置 `"stripPrefix": false`。
-
-### 从 0.1.1 升级
-
-新版本改了容器和网络的名称,数据库从 Docker 卷 `gateway_pg-data` 移到了 `deploy/dev/data/postgres`。按上面的步骤更新即可,`./deploy/dev/install.sh` 会自动完成迁移:
-
-- 迁移时所有容器都会停止,网站会短暂中断,数据库越大时间越长。
-- 已安装的网关继续使用原来的 `gateway-net` 网络(写在 `.env` 的 `GATEWAY_NET` 里),后端容器不用改。新安装的网关使用
-  `fairylandfuture-gateway-net`。
-- 旧的数据库卷会保留。确认一切正常后,可以运行 `docker volume rm gateway_pg-data` 删除。
-
-### 从 0.1.0 升级
-
-0.1.1 把 5 个建表脚本合并成了 1 个,并给每个表加上了 `id`、`enabled`、`created_at`、`updated_at` 和注释。已安装 0.1.0
-的数据库需要手动升级一次,否则 manager 会拒绝启动。网站访问不受影响。
-
-```bash
-./backup.sh
-docker compose stop manager
-git pull
-docker exec -i "$(docker ps -q --filter label=com.docker.compose.project=gateway --filter label=com.docker.compose.service=postgres)" \
-  psql -U gateway -d gateway -v ON_ERROR_STOP=1 -q -1 < deploy/dev/upgrade-0.1.0.sql
-./deploy/dev/install.sh
-```
-
-`git pull` 之后项目根目录没有 `docker-compose.yml` 了,所以用 `docker exec` 执行升级语句。改过 `COMPOSE_PROJECT_NAME` 时,把命令里的 `gateway` 换成它。
-
-升级语句在一个事务里执行,中途出错时数据库不变。已有数据的 `created_at` 和 `updated_at`,原来没有记录的,填写为升级的时间。0.1.0
-的备份只能在 0.1.0 上恢复。
-
-安装、备份和恢复的脚本现在在 `deploy/dev`。如果用 `crontab` 定时备份,要把其中的 `./backup.sh` 改成
-`./deploy/dev/backup.sh`,备份在 `deploy/dev/backups`。
 
 ## 证书
 

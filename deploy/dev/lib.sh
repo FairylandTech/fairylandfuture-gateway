@@ -16,13 +16,6 @@ env_value() { sed -n "s/^$1=//p" .env | tail -1; } # env_value <名称>,读取 .
 
 sha256() { openssl dgst -sha256 -r "$1" | cut -d' ' -f1; }
 
-# 0.1.1 及更早版本的数据库在 pg-data 卷里,现在改放在 data/postgres
-old_project() { local p; p=$(env_value COMPOSE_PROJECT_NAME); echo "${p:-gateway}"; }
-old_database_pending() { # 有旧卷,而且还没有复制过。data/postgres 属于容器里的用户,要在容器里检查
-  docker volume inspect "$(old_project)_pg-data" >/dev/null 2>&1 || return 1
-  ! docker run --rm --user 0 --entrypoint test -v "$PWD/data:/data" "$KONG_IMAGE" -e /data/postgres/PG_VERSION
-}
-
 # 当前代码的表结构版本,写在 schema.sql 的第一行。写入备份,恢复时用来拒绝更新版本的备份
 schema_version() {
   local version; version=$(sed -n '1s/^-- 表结构版本:\([0-9][0-9]*\)$/\1/p' ../../gateway-manager/src/main/resources/schema.sql)

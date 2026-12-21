@@ -86,7 +86,7 @@ class OpenApiConfiguration {
     }
 
     /**
-     * 返回格式 Response 在 common 包里,不依赖文档的注解,所以在这里说明。
+     * 所有接口共用的部分:返回格式 Response 的字段说明,以及出错时的响应。
      */
     @Bean
     OpenApiCustomizer commonResponses() {

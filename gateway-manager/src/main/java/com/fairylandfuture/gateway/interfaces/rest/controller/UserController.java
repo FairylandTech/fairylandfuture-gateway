@@ -3,7 +3,7 @@ package com.fairylandfuture.gateway.interfaces.rest.controller;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.service.ApiKeyServiceApplication;
 import com.fairylandfuture.gateway.application.service.UserServiceApplication;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.user.*;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;
 import io.swagger.v3.oas.annotations.Operation;

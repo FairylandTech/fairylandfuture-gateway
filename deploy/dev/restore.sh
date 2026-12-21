@@ -29,7 +29,6 @@ finish() {
 trap finish EXIT
 tar -C "$work" -xf "$file" manifest database.dump sites.tar.gz 2>/dev/null || die "备份文件不完整或格式不正确"
 manifest() { sed -n "s/^$1=//p" "$work/manifest"; }
-[[ $(manifest format) != 1 ]] || die "这是 0.1.0 的备份。请先用 0.1.0 恢复,再按 docs/operations.md 的“从 0.1.0 升级”操作"
 [[ $(manifest format) == 2 ]] || die "不支持的备份格式"
 [[ $(manifest sha256_database) == "$(sha256 "$work/database.dump")" &&
    $(manifest sha256_sites) == "$(sha256 "$work/sites.tar.gz")" ]] || die "备份文件已损坏,校验值不一致"
@@ -39,7 +38,6 @@ supported=$(schema_version)
 (( $(manifest schema_version) <= supported )) || die "备份来自更新版本的网关,请先更新本机的代码"
 echo "备份时间:$(manifest created_at),$(manifest sites) 个站点"
 
-if old_database_pending; then die "这是旧版本安装的网关,请先运行 ./deploy/dev/install.sh 完成升级,再恢复备份"; fi
 mkdir -p data/sites data/postgres
 docker compose up -d --wait postgres >/dev/null 2>&1 || die "Postgres 启动失败,请检查 docker compose logs postgres"
 rows() { # rows <表名>,表不存在时输出 0

@@ -58,10 +58,6 @@ public final class PluginTarget {
         };
     }
 
-    String key() {
-        return scope + ":" + siteId + ":" + ruleId;
-    }
-
     @Override
     public String toString() {
         return describe();

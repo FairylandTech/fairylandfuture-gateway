@@ -8,7 +8,7 @@ import com.fairylandfuture.gateway.common.exception.ProxyRejectedException;
 import com.fairylandfuture.gateway.common.exception.ProxyUnavailableException;
 import com.fairylandfuture.gateway.common.support.Elapsed;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.UnconfirmedCertificate;
-import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginSnapshot;
+import com.fairylandfuture.gateway.domain.model.plugin.PluginSnapshot;
 import com.fairylandfuture.gateway.domain.model.proxy.valueobject.ProxyConfiguration;
 import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;

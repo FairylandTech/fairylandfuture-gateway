@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.service.SiteKeyServiceApplication;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.CreatedSiteKeyResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.SiteKeyRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.SiteKeyResponse;

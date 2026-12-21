@@ -1,4 +1,4 @@
-package com.fairylandfuture.gateway.common.support;
+package com.fairylandfuture.gateway.interfaces.web.shared;
 
 /**
  * 处理要写入日志的文本。text 可以为 null,这时返回 null。

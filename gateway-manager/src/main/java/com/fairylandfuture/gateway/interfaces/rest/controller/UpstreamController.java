@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.service.UpstreamServiceApplication;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.upstream.UpstreamRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.upstream.UpstreamResponse;
 import io.swagger.v3.oas.annotations.Operation;

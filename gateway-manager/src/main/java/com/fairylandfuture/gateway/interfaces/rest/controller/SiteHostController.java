@@ -2,7 +2,7 @@ package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.service.SiteHostServiceApplication;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.AddDomainsRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.DomainBindResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.MoveDomainsRequest;

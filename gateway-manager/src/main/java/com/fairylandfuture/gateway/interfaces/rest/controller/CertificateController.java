@@ -4,7 +4,7 @@ import com.fairylandfuture.gateway.application.contract.command.CertificateQuery
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
 import com.fairylandfuture.gateway.common.enums.CertificateState;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.certificate.CertificateResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.certificate.SiteCertificateResponse;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;

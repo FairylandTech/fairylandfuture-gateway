@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway;
 
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.*;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 /**
  * 检查分层依赖和编码约定。
@@ -68,6 +69,14 @@ class ArchitectureTest {
                 .and().areNotAnnotatedWith(DeleteMapping.class)
                 .should().haveRawReturnType(Response.class)
                 .check(MAIN);
+    }
+
+    /**
+     * 包之间互相引用时分不清谁依赖谁,也不能单独移走。
+     */
+    @Test
+    void packagesAreFreeOfCycles() {
+        slices().matching(ROOT + ".(**)").should().beFreeOfCycles().check(MAIN);
     }
 
     @Test

@@ -121,7 +121,7 @@ HTTPS。
 
 ### 从旧版本升级
 
-先备份,再按[更新](docs/operations.md#更新)一节操作。0.2.3 把源码目录里的 `.env`、`data` 和 `backups` 移到了 `deploy/dev`,`install.sh` 会自动移动,网站会短暂中断。从 0.1.1 升级时会迁移数据库;从 0.1.0 升级需要先手动执行一次升级脚本。
+先备份,再按[更新](docs/operations.md#更新)一节操作。只支持从 0.2.3 更新,更早的版本要先更新到 0.2.3。
 
 ## 文档
 
@@ -216,7 +216,7 @@ SITES_DIR=deploy/local/data/sites
 以上命令都在项目根目录执行。代码都在 Maven 模块 `gateway-manager` 里,按 DDD 分层,包名为 `com.fairylandfuture.gateway`:
 
 ```
-common          各层共用的枚举、异常、工具类、返回格式和 trace id,不依赖其他层
+common          各层共用的枚举、异常、工具类和 trace id,不依赖其他层
 interfaces      REST 接口、权限检查、定时任务的入口
 application     用例编排和事务
 domain          领域模型、业务规则,以及仓储和外部系统的接口
@@ -228,13 +228,13 @@ infrastructure  MyBatis-Plus、Kong、ACME、文件、配置
 ```
 rest
   controller  REST 接口
-  payload     请求和响应的内容,按业务分子包
+  payload     请求和响应的内容,按业务分子包,以及统一的返回格式 Response
 web
   security    认证、权限检查和操作日志
   trace       trace id 和访问日志
   error       统一的错误响应
   openapi     Swagger 文档的公共部分。接口和字段的说明写在 controller 和 payload 的注解里
-  shared      多个子包共用的请求信息:当前用户的属性名、Kong 添加的请求头
+  shared      多个子包共用的部分:当前用户的属性名、Kong 添加的请求头、日志文本的处理
 job           定时任务
 ```
 
@@ -273,7 +273,7 @@ config        配置项和 Spring 配置,并创建领域层需要配置的对象
 ```
 
 `domain` 只依赖 JDK 和 `common` 里的枚举、异常、工具类,只能被 `application` 和 `infrastructure` 引用。
-`interfaces` 只依赖 `application`。`application` 不依赖 `infrastructure` 和 `interfaces`。`ArchitectureTest` 会检查这些约定,以及不使用
+`interfaces` 只依赖 `application`。`application` 不依赖 `infrastructure` 和 `interfaces`。`ArchitectureTest` 会检查这些约定,以及包之间没有循环依赖、不使用
 `record`。
 
 | 位置                                                     | 内容                                                |

@@ -1,4 +1,4 @@
-package com.fairylandfuture.gateway.common.response;
+package com.fairylandfuture.gateway.interfaces.rest.payload;
 
 import com.fairylandfuture.gateway.common.enums.ErrorCode;
 import com.fairylandfuture.gateway.common.trace.Trace;

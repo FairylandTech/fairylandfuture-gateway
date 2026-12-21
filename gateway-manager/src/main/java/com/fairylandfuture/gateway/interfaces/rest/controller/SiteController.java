@@ -2,7 +2,7 @@ package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.service.SiteServiceApplication;
-import com.fairylandfuture.gateway.common.response.Response;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.SiteRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.SiteResponse;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;

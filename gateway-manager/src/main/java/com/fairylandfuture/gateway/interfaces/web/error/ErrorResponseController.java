@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.web.error;
 
-import com.fairylandfuture.gateway.common.response.Response;
 import com.fairylandfuture.gateway.common.trace.Trace;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.web.trace.TraceFilter;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;

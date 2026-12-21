@@ -1,6 +1,8 @@
-package com.fairylandfuture.gateway.domain.model.plugin.valueobject;
+package com.fairylandfuture.gateway.domain.model.plugin;
 
-import com.fairylandfuture.gateway.domain.model.plugin.PluginConfigDomain;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginCatalog;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginDefinition;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.PluginTarget;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -29,7 +31,7 @@ public final class PluginSnapshot {
     }
 
     private static String key(PluginTarget target, String pluginName) {
-        return target.key() + ":" + pluginName;
+        return target.getScope() + ":" + target.getSiteId() + ":" + target.getRuleId() + ":" + pluginName;
     }
 
     public Optional<PluginConfigDomain> find(PluginTarget target, String pluginName) {

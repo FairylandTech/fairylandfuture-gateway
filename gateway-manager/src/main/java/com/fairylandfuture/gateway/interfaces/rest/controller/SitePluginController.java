@@ -1,9 +1,9 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.PluginServiceApplication;
-import com.fairylandfuture.gateway.common.response.Response;
 import com.fairylandfuture.gateway.application.contract.shared.PluginLocation;
+import com.fairylandfuture.gateway.application.service.PluginServiceApplication;
+import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.EffectivePluginsResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.PluginConfigResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.PluginPreviewResponse;
