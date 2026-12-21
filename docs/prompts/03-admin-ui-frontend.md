@@ -3,7 +3,7 @@
 > **给谁用**:Claude Code、Codex 这类能读写仓库的编码 Agent。
 >
 > **怎么用**:
-> 1. [提示词二](02-gateway-backend.md)(gateway 仓库的路由和新接口)已经执行完,改动在 gateway 仓库的 `feat/admin-ui-backend` 分支上。执行本提示词时,`../fairylandfuture-gateway` 要检出包含这些改动的分支。
+> 1. gateway 仓库的配套修改(管理域名的路由、总览和搜索接口、插件接口)已经做完。插件接口从 0.3.0 开始提供,执行本提示词时,`../fairylandfuture-gateway` 要检出 0.3.0 或更新的代码。
 > 2. 把第 11 节里的占位内容填好(设计稿、选定的主题变量,来自[提示词一](01-admin-ui-design.md)的产出)。
 > 3. 在 `fairylandfuture-gateway-ui` 仓库里打开 Agent,并让它能读到同级目录的 gateway 仓库,把分隔线以下的内容整段粘贴。
 
@@ -27,12 +27,12 @@ gateway 仓库默认在同级目录 `../fairylandfuture-gateway`(远程是 `Fair
 | `../fairylandfuture-gateway/deploy/dev/docker-compose.yml` | `admin-web` 服务:端口、网络、镜像名、环境变量 |
 | `../fairylandfuture-gateway/.github/workflows/manager-image.yml` | 镜像发布的触发条件和标签规则,前端与它保持一致 |
 | `../fairylandfuture-gateway/Dockerfile` | Dockerfile 的写法和注释风格 |
-| `../fairylandfuture-gateway/docs/plugin-design.md` | 插件继承的设计,后端已经实现。接口和行为以 `docs/api.md` 的“访问控制”为准 |
+| `../fairylandfuture-gateway/docs/design/plugin-design.md` | 插件继承的设计,后端已经实现。接口和行为以 `docs/api.md` 的“访问控制”为准 |
 | `git -C ../fairylandfuture-gateway show 144f852^:gateway-manager/src/main/resources/static/ui/app.js` | 已删除的旧管理页面。新页面要覆盖它的全部功能,文案和校验可以参考 |
 
 OpenAPI 文档在运行中的 manager 的 `/ui/api-docs`(JSON)。需要它来生成类型时,问我怎么取得,不要凭 `docs/api.md` 手写一份。
 
-`docs/api.md` 的“总览”一节有两个为前端新增的接口:`GET /api/v1/overview`(站点、域名、后端和证书的数量)和 `GET /api/v1/certificates`(跨站点的证书列表)。它们和管理域名的新转发规则都在 gateway 仓库的 `feat/admin-ui-backend` 分支上。`docs/api.md` 里找不到这一节时,说明 `../fairylandfuture-gateway` 检出的分支不对,**先问我**,不要自己假设接口的路径和返回格式。
+`docs/api.md` 的“总览”一节有两个为前端新增的接口:`GET /api/v1/overview`(站点、域名、后端和证书的数量)和 `GET /api/v1/certificates`(跨站点的证书列表)。`docs/api.md` 里找不到这一节时,说明 `../fairylandfuture-gateway` 检出的分支不对,**先问我**,不要自己假设接口的路径和返回格式。
 
 `docs/api.md` 的“搜索”一节是全局搜索用的 `GET /api/v1/search`,按关键字同时搜索站点、后端和用户。它在 `feat/admin-ui-search` 分支上,这个分支也包含上面两个接口。
 

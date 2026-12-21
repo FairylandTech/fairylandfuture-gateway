@@ -2,6 +2,7 @@ package com.fairylandfuture.gateway.infrastructure.port.kong;
 
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.IssuedCertificate;
 import com.fairylandfuture.gateway.domain.model.plugin.valueobject.CorsConfig;
+import com.fairylandfuture.gateway.domain.model.plugin.valueobject.IpAccess;
 import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RateLimit;
 import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RequestSizeConfig;
 import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RulePlugins;
@@ -9,7 +10,6 @@ import com.fairylandfuture.gateway.domain.model.proxy.valueobject.ProxyConfigura
 import com.fairylandfuture.gateway.domain.model.site.SiteDomain;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.DomainName;
-import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.RulePath;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteAccessKey;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.SiteRule;

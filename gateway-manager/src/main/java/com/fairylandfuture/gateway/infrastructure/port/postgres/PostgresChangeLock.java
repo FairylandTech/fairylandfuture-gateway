@@ -1,4 +1,4 @@
-package com.fairylandfuture.gateway.infrastructure.port.lock;
+package com.fairylandfuture.gateway.infrastructure.port.postgres;
 
 import com.fairylandfuture.gateway.domain.port.ChangeLock;
 import com.fairylandfuture.gateway.infrastructure.persistence.mapper.LockMapper;

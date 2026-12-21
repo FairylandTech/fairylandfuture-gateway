@@ -1,7 +1,5 @@
 package com.fairylandfuture.gateway.domain.model.plugin.valueobject;
 
-import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
-
 import java.util.List;
 import java.util.Optional;
 

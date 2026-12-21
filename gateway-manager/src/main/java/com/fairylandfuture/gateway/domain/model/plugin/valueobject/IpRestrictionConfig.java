@@ -1,6 +1,5 @@
 package com.fairylandfuture.gateway.domain.model.plugin.valueobject;
 
-import com.fairylandfuture.gateway.domain.model.site.valueobject.IpAccess;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

@@ -1,6 +1,6 @@
 # Kong 插件注册与配置继承设计
 
-**方案 C 已在 0.3.0 实现,用法见 [API 使用说明](api.md#访问控制)。** 尚未完成第 8 节的真实环境验收,CORS 和请求大小限制还没有在真实的 `kong:3.9.5` 上验证。实现与本文的差别:
+**方案 C 已在 0.3.0 实现,用法见 [API 使用说明](../api.md#访问控制)。** 尚未完成第 8 节的真实环境验收,CORS 和请求大小限制还没有在真实的 `kong:3.9.5` 上验证。实现与本文的差别:
 
 - 修改站点时 `ruleId` 重复或不属于该站点,返回 `422 VALIDATION_FAILED`,`details` 带 `ruleId`。
 - 修改站点传 `preservePlugins: true` 时,如果会删除有插件设置的规则,新增的规则又没有填写 `initialPlugins`,返回 `409 CONFLICT`。避免漏传 `ruleId` 改路径时,新路径失去原来的保护。
@@ -62,7 +62,7 @@ Kong 按匹配的作用域选择同名插件配置,不会把多层配置逐字�
 
 `ip-restriction` 分开计算两个名单,使站点白名单和全局黑名单能同时生效。
 
-- 全局只能设置非空的 `deny`。各层沿用[站点接口的上限](api.md#ip-黑白名单),每个名单在去重前最多 200 项。
+- 全局只能设置非空的 `deny`。各层沿用[站点接口的上限](../api.md#ip-黑白名单),每个名单在去重前最多 200 项。
 - `allow` 从规则向站点查找,取第一条显式填写该字段的覆盖。省略表示继承,`[]` 表示清除上级白名单限制。遇到 `DISABLED` 或查到顶层仍未填写时,白名单为空。
 - `deny` 从规则向上累加,遇到 `DISABLED` 时停止。省略或传 `[]` 都表示本层不追加地址。按全局、站点、规则的顺序合并,保留各层原始顺序,重复地址只输出第一次出现的那一项。合并后最多 600 项。
 - 全局强制时,即使遇到 `DISABLED` 也保留全局 `deny`。下级仍可追加 `deny`、设置 `allow`。例如站点禁用后,规则自己追加的地址和全局强制地址都生效。
@@ -113,7 +113,7 @@ Kong 适配器为每个插件写一个渲染器,把值对象转换成 Kong 的�
 前三项先迁移现有能力,后两项在目标镜像上验证后开放。`acl` 是 `key-auth` 的内部依赖,禁止单独编辑。
 
 - `key-auth` 只开放站点和规则层级。访问密钥按站点分组,全局启用会让还没有密钥的站点全部返回 `401`。
-- manager 固定 `preflight_continue=false`,不开放该字段。`cors` 先于 `key-auth` 执行,直接应答同时带有 `Origin` 和 `Access-Control-Request-Method` 的 `OPTIONS` 预检请求。其他 `OPTIONS` 仍按正常流程处理,见 [Kong 3.9.5 的预检判断](https://github.com/Kong/kong/blob/3.9.5/kong/plugins/cors/handler.lua#L179-L195)。开放 `cors` 时同步更新 [API 使用说明](api.md#访问密钥)。
+- manager 固定 `preflight_continue=false`,不开放该字段。`cors` 先于 `key-auth` 执行,直接应答同时带有 `Origin` 和 `Access-Control-Request-Method` 的 `OPTIONS` 预检请求。其他 `OPTIONS` 仍按正常流程处理,见 [Kong 3.9.5 的预检判断](https://github.com/Kong/kong/blob/3.9.5/kong/plugins/cors/handler.lua#L179-L195)。开放 `cors` 时同步更新 [API 使用说明](../api.md#访问密钥)。
 - `cors` 也先于 `ip-restriction` 执行(优先级 2000 高于 990)。不允许访问的 IP 发出的预检请求同样会得到应答,之后的实际请求仍被拒绝。开放前确认可以接受,并写入 API 使用说明。
 
 后续按需引入请求改写、响应改写和监控等插件,逐个确认开源镜像支持、DB-less 兼容性、权限和作用域,不自动开放 Kong 已安装的全部插件。
@@ -127,7 +127,7 @@ Kong 适配器为每个插件写一个渲染器,把值对象转换成 Kong 的�
 
 ## 4. 数据模型
 
-沿用 [schema.sql](../gateway-manager/src/main/resources/schema.sql) 的公共字段 `id`、`enabled`、`created_at`、`updated_at`。
+沿用 [schema.sql](../../gateway-manager/src/main/resources/schema.sql) 的公共字段 `id`、`enabled`、`created_at`、`updated_at`。
 `plugin_configs.enabled` 按项目惯例预留,不作为第二个继承开关。
 
 | 表 | 主要字段 | 用途 |
@@ -174,7 +174,7 @@ Kong 适配器为每个插件写一个渲染器,把值对象转换成 Kong 的�
 
 ## 5. 接口与管理页面
 
-以下路径相对于 `/api/v1`,沿用现有 API Key、[响应格式](api.md#返回格式)和操作日志。`{scope}` 代表 `global`、`sites/{siteId}` 或 `sites/{siteId}/rules/{ruleId}`。
+以下路径相对于 `/api/v1`,沿用现有 API Key、[响应格式](../api.md#返回格式)和操作日志。`{scope}` 代表 `global`、`sites/{siteId}` 或 `sites/{siteId}/rules/{ruleId}`。
 
 | 方法 | 路径 | 行为 |
 |---|---|---|
@@ -327,7 +327,7 @@ flowchart TD
 以 `(层级,目标编号,插件名)` 建立内存索引,每条规则只解析一次,不随域名数重复计算。提交完全相同的本层记录时复用 `ConfigPublisher.change` 的变更判断跳过下发。
 即使当前生效值相同,从继承改为显式覆盖仍是需要保存的变更。
 
-[测试服务器部署](../deploy/dev/docker-compose.yml)和[生产部署](../deploy/prod/docker-compose.yml)都把 Kong Admin 的 `client_max_body_size` 设为 `64m`。
+[测试服务器部署](../../deploy/dev/docker-compose.yml)和[生产部署](../../deploy/prod/docker-compose.yml)都把 Kong Admin 的 `client_max_body_size` 设为 `64m`。
 `KongClient` 向 `POST /config` 提交的是包含 YAML 的 JSON 对象。以最终序列化的 UTF-8 请求体为准,计入 JSON 包装和转义,上限为 64 MiB(67,108,864 字节)。检查和发送使用同一份字节数据。
 超限时在发请求前返回 `422 VALIDATION_FAILED`,回滚本次变更,不写 `kong.yml`。预览和升级检查复用同一大小校验,无需向 Kong 发请求。
 
@@ -342,7 +342,7 @@ Kong 拒绝配置返回 `422 KONG_REJECTED`,无响应返回 `503 KONG_UNAVAILABL
 `schema.sql` 负责建表、建索引和可重复执行的结构变更。每次发布结构变更时在末尾追加语句,首行版本加 1,供备份和恢复脚本使用。
 约束重建、数据转换和完成标记统一由 Java 启动迁移处理,沿用现有 SQL 分隔符。`gateway_migrations.version` 单独记录完成的迁移步骤。
 
-1. 启动时先禁止配置写入和下发。当前[首次定时校准延迟 5 秒](../gateway-manager/src/main/resources/application.yml),迁移可能更久。迁移及启动校验成功前,管理接口和后台任务都不得调用 `change()` 或 `reconcile()` 发布配置。
+1. 启动时先禁止配置写入和下发。当前[首次定时校准延迟 5 秒](../../gateway-manager/src/main/resources/application.yml),迁移可能更久。迁移及启动校验成功前,管理接口和后台任务都不得调用 `change()` 或 `reconcile()` 发布配置。
 2. Java 迁移在事务内取得与 `ConfigPublisher` 相同的变更锁,读完成标记,按顺序执行未完成的步骤。迁移本身不调用会触发下发的 `change()`。
 3. 阶段 1 按[规则 ID 方案](#先稳定规则-id)重建唯一约束。阶段 2 按下表转换插件,用 `IpRestrictionConfig`、`RateLimit` 等值对象校验。直接从旧版本升级时依次执行两步,已经单独升级阶段 1 的部署只做第二步。
 
@@ -401,8 +401,8 @@ Kong 拒绝配置返回 `422 KONG_REJECTED`,无响应返回 `503 KONG_UNAVAILABL
 发布前在测试服务器用真实 Kong 验证同站点多个域名共用一条规则的限额,不同规则独立计数,跨站点密钥被拒绝。
 确认静态补斜杠仍受 IP 限制,强制策略不影响证书验证和管理页面。用 1000 个域名、50 条规则记录 YAML 大小、最终 JSON 请求体字节数、渲染耗时和下发耗时,确认插件数量不按域名倍增。
 
-升级前按[运维文档](operations.md)备份数据库、静态文件和 `.env`,暂停配置写入。先在备份副本上比较迁移前后的路由、插件、鉴权和限流结果。
+升级前按[运维文档](../operations.md)备份数据库、静态文件和 `.env`,暂停配置写入。先在备份副本上比较迁移前后的路由、插件、鉴权和限流结果。
 上线后确认 Kong 与数据库同步再开放写入。需要回退时恢复升级前的备份和对应版本的 manager,重新生成并校准 `kong.yml`。恢复备份会丢失备份之后的变更。
-**禁止只降级 manager 镜像。** 旧版只读取已经停止更新的旧列和旧名单表,启动后首次校准及之后每分钟的 `reconcile()` 都可能用过期配置覆盖线上访问控制。[运维文档](operations.md#更新)要写明这一点。
+**禁止只降级 manager 镜像。** 旧版只读取已经停止更新的旧列和旧名单表,启动后首次校准及之后每分钟的 `reconcile()` 都可能用过期配置覆盖线上访问控制。[运维文档](../operations.md#更新)要写明这一点。
 
-阶段 1 单独发布时(例如在 0.2.x),同样要在[运维文档](operations.md#更新)说明业务服务和对应路由改名一次,限流计数清零一次。`schema.sql` 首行版本加 1,备份和恢复脚本用它判断备份能否恢复。
+阶段 1 单独发布时(例如在 0.2.x),同样要在[运维文档](../operations.md#更新)说明业务服务和对应路由改名一次,限流计数清零一次。`schema.sql` 首行版本加 1,备份和恢复脚本用它判断备份能否恢复。

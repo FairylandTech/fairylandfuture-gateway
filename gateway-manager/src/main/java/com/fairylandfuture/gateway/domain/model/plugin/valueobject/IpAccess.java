@@ -1,4 +1,4 @@
-package com.fairylandfuture.gateway.domain.model.site.valueobject;
+package com.fairylandfuture.gateway.domain.model.plugin.valueobject;
 
 import com.fairylandfuture.gateway.common.exception.DomainException;
 import com.fairylandfuture.gateway.common.support.Cidr;
@@ -9,7 +9,7 @@ import lombok.Getter;
 import java.util.List;
 
 /**
- * 站点的 IP 黑白名单,内容是 IP 或网段。
+ * IP 黑白名单,内容是 IP 或网段。
  * allow 不为空时只有名单里的 IP 可以访问。同时在两个名单里的 IP 不能访问。
  */
 @Getter
