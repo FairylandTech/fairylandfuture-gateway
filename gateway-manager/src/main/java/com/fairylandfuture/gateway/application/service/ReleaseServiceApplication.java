@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.application.service;
 
-import com.fairylandfuture.gateway.application.contract.result.PublishedRelease;
-import com.fairylandfuture.gateway.application.contract.result.ReleaseResult;
+import com.fairylandfuture.gateway.application.contract.result.release.PublishedRelease;
+import com.fairylandfuture.gateway.application.contract.result.release.ReleaseResult;
 import com.fairylandfuture.gateway.application.port.AuditNotes;
 import com.fairylandfuture.gateway.common.enums.ErrorCode;
 import com.fairylandfuture.gateway.common.exception.DomainException;

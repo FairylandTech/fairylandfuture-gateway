@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.release;
 
-import com.fairylandfuture.gateway.application.contract.result.ReleaseResult;
+import com.fairylandfuture.gateway.application.contract.result.release.ReleaseResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

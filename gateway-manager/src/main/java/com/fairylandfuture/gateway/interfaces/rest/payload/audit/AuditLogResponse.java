@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.audit;
 
-import com.fairylandfuture.gateway.application.contract.result.AuditLogResult;
+import com.fairylandfuture.gateway.application.contract.result.audit.AuditLogResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

@@ -8,7 +8,7 @@
 
 - [x] 修复
 
-**位置**:`application/service/ConfigPublisher.java` 的 `change()`
+**位置**:`application/publish/ConfigPublisher.java` 的 `change()`
 
 **现象**:Kong 每次加载配置需要 3 秒时,同时提交 12 个修改,此时查询站点也会失败,提示取不到数据库连接。登录同样要查数据库,所以所有需要密钥的接口都受影响。网站访问不受影响。
 

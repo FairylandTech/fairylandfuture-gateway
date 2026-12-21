@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.plugin;
 
-import com.fairylandfuture.gateway.application.contract.result.EffectivePluginsResult;
+import com.fairylandfuture.gateway.application.contract.result.plugin.EffectivePluginsResult;
 import com.fairylandfuture.gateway.common.enums.RateLimitBy;
 import com.fairylandfuture.gateway.common.enums.SiteRuleType;
 import io.swagger.v3.oas.annotations.media.Schema;

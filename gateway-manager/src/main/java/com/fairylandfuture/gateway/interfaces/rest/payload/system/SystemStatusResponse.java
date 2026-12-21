@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.system;
 
-import com.fairylandfuture.gateway.application.contract.result.SystemStatus;
-import com.fairylandfuture.gateway.application.contract.result.SystemStatus.AdminDomainStatus;
+import com.fairylandfuture.gateway.application.contract.result.system.SystemStatus.AdminDomainStatus;
+import com.fairylandfuture.gateway.application.contract.result.system.SystemStatus;
 import com.fairylandfuture.gateway.interfaces.rest.payload.certificate.CertificateResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;

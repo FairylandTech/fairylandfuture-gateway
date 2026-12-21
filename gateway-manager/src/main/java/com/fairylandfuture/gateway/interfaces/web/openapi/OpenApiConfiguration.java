@@ -86,7 +86,7 @@ class OpenApiConfiguration {
     }
 
     /**
-     * 返回格式 Response 在 gateway-common 模块里,不依赖文档的注解,所以在这里说明。
+     * 返回格式 Response 在 common 包里,不依赖文档的注解,所以在这里说明。
      */
     @Bean
     OpenApiCustomizer commonResponses() {

@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.user;
 
-import com.fairylandfuture.gateway.application.contract.result.ApiKeyResult;
+import com.fairylandfuture.gateway.application.contract.result.user.ApiKeyResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

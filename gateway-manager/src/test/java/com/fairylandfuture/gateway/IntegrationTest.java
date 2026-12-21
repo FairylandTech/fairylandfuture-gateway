@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway;
 
-import com.fairylandfuture.gateway.application.service.ConfigPublisher;
+import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -1,8 +1,8 @@
 package com.fairylandfuture.gateway.application.service;
 
 import com.fairylandfuture.gateway.application.contract.command.CertificateQuery;
-import com.fairylandfuture.gateway.application.contract.result.CertificateResult;
-import com.fairylandfuture.gateway.application.contract.result.SiteCertificateResult;
+import com.fairylandfuture.gateway.application.contract.result.certificate.CertificateResult;
+import com.fairylandfuture.gateway.application.contract.result.certificate.SiteCertificateResult;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.common.enums.ErrorCode;
 import com.fairylandfuture.gateway.common.exception.DomainException;

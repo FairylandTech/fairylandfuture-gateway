@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.user;
 
-import com.fairylandfuture.gateway.application.contract.result.UserResult;
+import com.fairylandfuture.gateway.application.contract.result.user.UserResult;
 import com.fairylandfuture.gateway.common.enums.UserRole;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;

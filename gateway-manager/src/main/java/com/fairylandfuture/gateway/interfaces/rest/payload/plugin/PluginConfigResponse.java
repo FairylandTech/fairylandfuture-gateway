@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.plugin;
 
-import com.fairylandfuture.gateway.application.contract.result.PluginConfigResult;
+import com.fairylandfuture.gateway.application.contract.result.plugin.PluginConfigResult;
 import com.fairylandfuture.gateway.common.enums.PluginMode;
 import com.fairylandfuture.gateway.common.enums.PluginScope;
 import com.fasterxml.jackson.annotation.JsonInclude;

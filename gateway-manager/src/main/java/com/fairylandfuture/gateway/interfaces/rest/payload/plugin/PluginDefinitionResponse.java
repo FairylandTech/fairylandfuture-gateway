@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.plugin;
 
-import com.fairylandfuture.gateway.application.contract.result.PluginDefinitionResult;
-import com.fairylandfuture.gateway.application.contract.result.PluginDefinitionResult.FieldResult;
+import com.fairylandfuture.gateway.application.contract.result.plugin.PluginDefinitionResult.FieldResult;
+import com.fairylandfuture.gateway.application.contract.result.plugin.PluginDefinitionResult;
 import com.fairylandfuture.gateway.common.enums.PluginFieldType;
 import com.fairylandfuture.gateway.common.enums.PluginScope;
 import com.fairylandfuture.gateway.common.enums.SiteRuleType;

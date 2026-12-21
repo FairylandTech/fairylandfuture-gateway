@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.application.service;
 
-import com.fairylandfuture.gateway.application.contract.result.UserResult;
+import com.fairylandfuture.gateway.application.contract.result.user.UserResult;
 import com.fairylandfuture.gateway.application.port.AuditNotes;
 import com.fairylandfuture.gateway.common.enums.UserRole;
 import com.fairylandfuture.gateway.common.exception.DomainException;

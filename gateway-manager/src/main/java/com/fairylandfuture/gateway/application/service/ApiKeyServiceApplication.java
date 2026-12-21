@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.application.service;
 
-import com.fairylandfuture.gateway.application.contract.result.ApiKeyResult;
-import com.fairylandfuture.gateway.application.contract.result.CreatedApiKey;
+import com.fairylandfuture.gateway.application.contract.result.user.ApiKeyResult;
+import com.fairylandfuture.gateway.application.contract.result.user.CreatedApiKey;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.port.AuditNotes;
 import com.fairylandfuture.gateway.common.exception.DomainException;

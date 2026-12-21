@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.application.service;
 
-import com.fairylandfuture.gateway.application.contract.result.OverviewResult;
-import com.fairylandfuture.gateway.application.contract.result.OverviewResult.CertificateCounts;
+import com.fairylandfuture.gateway.application.contract.result.overview.OverviewResult.CertificateCounts;
+import com.fairylandfuture.gateway.application.contract.result.overview.OverviewResult;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.domain.model.certificate.valueobject.CertificateSummary;
 import com.fairylandfuture.gateway.domain.repository.CertificateRepository;

@@ -213,16 +213,10 @@ SITES_DIR=deploy/local/data/sites
 
 在完整的环境里试用本地代码时,用 `./deploy/dev/install.sh`,它每次都会重新构建 manager。
 
-以上命令都在项目根目录执行。项目包含两个 Maven 模块:
+以上命令都在项目根目录执行。代码都在 Maven 模块 `gateway-manager` 里,按 DDD 分层,包名为 `com.fairylandfuture.gateway`:
 
 ```
-gateway-common   共用的枚举、异常、工具类、返回格式和 trace id,不依赖 gateway-manager
-gateway-manager  管理 API,依赖 gateway-common
-```
-
-gateway-manager 按 DDD 分层,包名为 `com.fairylandfuture.gateway`:
-
-```
+common          各层共用的枚举、异常、工具类、返回格式和 trace id,不依赖其他层
 interfaces      REST 接口、权限检查、定时任务的入口
 application     用例编排和事务
 domain          领域模型、业务规则,以及仓储和外部系统的接口
@@ -247,10 +241,11 @@ job           定时任务
 `application`:
 
 ```
-service     用例,以及配置下发、证书签发和启动检查
+service     用例,以及证书签发和启动检查
+publish     配置下发:所有影响 Kong 的修改在这里排队、保存和下发
 contract    接口层只通过它们与应用层交换数据
   command   用例的输入
-  result    用例的结果
+  result    用例的结果,按业务分子包
   shared    输入和结果都用到的类型:当前用户
 port        由接口层实现的接口:操作日志的说明
 ```
@@ -277,7 +272,7 @@ shared        私钥加密
 config        配置项和 Spring 配置,并创建领域层需要配置的对象
 ```
 
-`domain` 只依赖 JDK 和 `gateway-common` 模块里的枚举、异常、工具类,只能被 `application` 和 `infrastructure` 引用。
+`domain` 只依赖 JDK 和 `common` 里的枚举、异常、工具类,只能被 `application` 和 `infrastructure` 引用。
 `interfaces` 只依赖 `application`。`application` 不依赖 `infrastructure` 和 `interfaces`。`ArchitectureTest` 会检查这些约定,以及不使用
 `record`。
 
@@ -289,7 +284,7 @@ config        配置项和 Spring 配置,并创建领域层需要配置的对象
 | `scripts/`                                               | 检查部署结果的脚本                                  |
 | `.github/workflows/manager-image.yml`                    | 构建和发布 manager 镜像                             |
 | `deploy/*/nginx/default.conf`                            | 静态文件服务的 nginx 配置,三份内容相同             |
-| `application/service/ConfigPublisher.java`               | 所有修改的入口:加锁、保存、下发、提交               |
+| `application/publish/ConfigPublisher.java`               | 所有修改的入口:加锁、保存、下发、提交               |
 | `application/service/CertificateIssuer.java`             | 后台签发、续期和重试                                |
 | `domain/service/PluginResolver.java`                     | 计算每条规则最终生效的插件,发布、查询和预览共用     |
 | `domain/model/plugin/valueobject/PluginCatalog.java`     | 可以使用的插件及其校验,新增插件从这里开始           |

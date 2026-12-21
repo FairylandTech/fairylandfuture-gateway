@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.certificate;
 
-import com.fairylandfuture.gateway.application.contract.result.SiteCertificateResult;
+import com.fairylandfuture.gateway.application.contract.result.certificate.SiteCertificateResult;
 import com.fairylandfuture.gateway.common.enums.CertificateState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;

@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.site;
 
-import com.fairylandfuture.gateway.application.contract.result.CreatedSiteKey;
+import com.fairylandfuture.gateway.application.contract.result.site.CreatedSiteKey;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

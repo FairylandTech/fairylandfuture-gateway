@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.upstream;
 
-import com.fairylandfuture.gateway.application.contract.result.UpstreamResult;
+import com.fairylandfuture.gateway.application.contract.result.upstream.UpstreamResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

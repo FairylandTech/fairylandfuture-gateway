@@ -1,5 +1,6 @@
 package com.fairylandfuture.gateway.application.service;
 
+import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
 import com.fairylandfuture.gateway.common.exception.CertificateAuthorityException;
 import com.fairylandfuture.gateway.common.exception.ProxyRejectedException;
 import com.fairylandfuture.gateway.common.support.Pem;

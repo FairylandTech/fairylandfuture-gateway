@@ -1,7 +1,8 @@
 package com.fairylandfuture.gateway.application.service;
 
-import com.fairylandfuture.gateway.application.contract.result.SystemStatus;
-import com.fairylandfuture.gateway.application.contract.result.SystemStatus.AdminDomainStatus;
+import com.fairylandfuture.gateway.application.contract.result.system.SystemStatus.AdminDomainStatus;
+import com.fairylandfuture.gateway.application.contract.result.system.SystemStatus;
+import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
 import com.fairylandfuture.gateway.domain.model.site.valueobject.AdminHost;
 import com.fairylandfuture.gateway.domain.port.CertificateAuthority;
 import lombok.RequiredArgsConstructor;

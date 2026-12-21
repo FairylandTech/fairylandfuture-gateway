@@ -1,10 +1,10 @@
 package com.fairylandfuture.gateway.application.service;
 
-import com.fairylandfuture.gateway.application.contract.result.SearchResult;
-import com.fairylandfuture.gateway.application.contract.result.SearchResult.Group;
-import com.fairylandfuture.gateway.application.contract.result.SearchResult.SiteHit;
-import com.fairylandfuture.gateway.application.contract.result.SearchResult.UpstreamHit;
-import com.fairylandfuture.gateway.application.contract.result.UserResult;
+import com.fairylandfuture.gateway.application.contract.result.search.SearchResult.Group;
+import com.fairylandfuture.gateway.application.contract.result.search.SearchResult.SiteHit;
+import com.fairylandfuture.gateway.application.contract.result.search.SearchResult.UpstreamHit;
+import com.fairylandfuture.gateway.application.contract.result.search.SearchResult;
+import com.fairylandfuture.gateway.application.contract.result.user.UserResult;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.domain.model.search.valueobject.SearchKeyword;
 import com.fairylandfuture.gateway.domain.repository.SiteRepository;

@@ -1,8 +1,8 @@
 package com.fairylandfuture.gateway.interfaces.job;
 
+import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
 import com.fairylandfuture.gateway.application.service.CertificateIssuer;
 import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
-import com.fairylandfuture.gateway.application.service.ConfigPublisher;
 import com.fairylandfuture.gateway.common.trace.Trace;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

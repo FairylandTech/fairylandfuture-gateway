@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.application.service;
 
 import com.fairylandfuture.gateway.application.contract.command.AuditCommand;
-import com.fairylandfuture.gateway.application.contract.result.AuditLogResult;
+import com.fairylandfuture.gateway.application.contract.result.audit.AuditLogResult;
 import com.fairylandfuture.gateway.domain.repository.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

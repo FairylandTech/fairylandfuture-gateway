@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
-import com.fairylandfuture.gateway.application.contract.result.PublishedRelease;
+import com.fairylandfuture.gateway.application.contract.result.release.PublishedRelease;
 import com.fairylandfuture.gateway.application.service.ReleaseServiceApplication;
 import com.fairylandfuture.gateway.common.response.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.release.ReleaseResponse;

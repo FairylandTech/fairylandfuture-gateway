@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.site;
 
-import com.fairylandfuture.gateway.application.contract.result.SiteResult;
-import com.fairylandfuture.gateway.application.contract.result.SiteResult.RuleResult;
+import com.fairylandfuture.gateway.application.contract.result.site.SiteResult.RuleResult;
+import com.fairylandfuture.gateway.application.contract.result.site.SiteResult;
 import com.fairylandfuture.gateway.common.enums.SiteRuleType;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;

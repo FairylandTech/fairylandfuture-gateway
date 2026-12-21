@@ -318,8 +318,9 @@ flowchart TD
 | 位置 | 变更 |
 |---|---|
 | `interfaces/rest` | `PluginController`、请求和响应对象、Swagger 说明,通过应用层契约调用 |
-| `application/service` | `PluginServiceApplication` 编排权限、预览、保存和审计。`ConfigPublisher.snapshot()` 批量加载插件配置,避免逐规则查询 |
-| `domain/model/plugin`、`domain/service` | 插件定义、配置值对象和 `PluginResolver`,只依赖 JDK 和 `gateway-common`,不依赖 Kong、JSON 库或数据库 |
+| `application/service` | `PluginServiceApplication` 编排权限、预览、保存和审计 |
+| `application/publish` | `ConfigPublisher.snapshot()` 批量加载插件配置,避免逐规则查询 |
+| `domain/model/plugin`、`domain/service` | 插件定义、配置值对象和 `PluginResolver`,只依赖 JDK 和 `common` 包,不依赖 Kong、JSON 库或数据库 |
 | `domain/model/proxy` | `ProxyConfiguration` 携带按规则 ID 索引的生效结果,供发布、状态检查和校准共用 |
 | `infrastructure/persistence` | 数据对象、Mapper、仓储实现、JSONB 与领域值对象转换、规则增量更新、约束变更和迁移标记 |
 | `infrastructure/port/kong` | `KongPluginRegistry` 按插件名选择渲染器,`KongConfigRenderer` 组装 Service、Route 和 Consumer |

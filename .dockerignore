@@ -1,6 +1,5 @@
 # 只发送构建 manager 需要的文件,避免把 .env、data 和 backups 带进去
 *
 !pom.xml
-!gateway-common
 !gateway-manager
 **/target

@@ -1,7 +1,8 @@
 package com.fairylandfuture.gateway.application.service;
 
-import com.fairylandfuture.gateway.application.contract.result.UpstreamResult;
+import com.fairylandfuture.gateway.application.contract.result.upstream.UpstreamResult;
 import com.fairylandfuture.gateway.application.port.AuditNotes;
+import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
 import com.fairylandfuture.gateway.common.exception.DomainException;
 import com.fairylandfuture.gateway.domain.model.upstream.UpstreamDomain;
 import com.fairylandfuture.gateway.domain.model.upstream.valueobject.Target;

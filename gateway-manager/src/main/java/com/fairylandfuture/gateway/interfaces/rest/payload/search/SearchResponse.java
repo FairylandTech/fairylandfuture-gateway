@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.payload.search;
 
-import com.fairylandfuture.gateway.application.contract.result.SearchResult;
-import com.fairylandfuture.gateway.application.contract.result.UserResult;
+import com.fairylandfuture.gateway.application.contract.result.search.SearchResult;
+import com.fairylandfuture.gateway.application.contract.result.user.UserResult;
 import com.fairylandfuture.gateway.interfaces.rest.payload.user.UserResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
