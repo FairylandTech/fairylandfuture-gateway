@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fairylandfuture</groupId>
+        <artifactId>fairylandfuture-gateway</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>fairylandfuture-gateway-interfaces</artifactId>
+    <name>FairylandFuture Gateway Interfaces</name>
+    <description>REST 接口、权限检查和定时任务的入口。只通过 application 使用其他层</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.fairylandfuture</groupId>
+            <artifactId>fairylandfuture-gateway-application</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- API 文档和 Swagger UI -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+    </dependencies>
+</project>

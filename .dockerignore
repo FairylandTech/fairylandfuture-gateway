@@ -1,5 +1,7 @@
 # 只发送构建 manager 需要的文件,避免把 .env、data 和 backups 带进去
 *
 !pom.xml
-!gateway-manager
+!lombok.config
+# 全部 Maven 模块。新增模块时不用修改这里
+!gateway-*
 **/target

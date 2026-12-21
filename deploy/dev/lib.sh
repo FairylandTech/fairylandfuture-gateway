@@ -18,7 +18,7 @@ sha256() { openssl dgst -sha256 -r "$1" | cut -d' ' -f1; }
 
 # 当前代码的表结构版本,写在 schema.sql 的第一行。写入备份,恢复时用来拒绝更新版本的备份
 schema_version() {
-  local version; version=$(sed -n '1s/^-- 表结构版本:\([0-9][0-9]*\)$/\1/p' ../../gateway-manager/src/main/resources/schema.sql)
+  local version; version=$(sed -n '1s/^-- 表结构版本:\([0-9][0-9]*\)$/\1/p' ../../gateway-infrastructure/src/main/resources/schema.sql)
   [[ -n $version ]] || die "schema.sql 的第一行没有表结构版本"
   echo "$version"
 }

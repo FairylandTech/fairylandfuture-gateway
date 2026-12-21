@@ -195,7 +195,7 @@ manager 使用 Java 25、Spring Boot 4.2、MyBatis-Plus、acme4j 和 springdoc�
 mvn test
 ```
 
-在本机运行 `GatewayApplication` 时,先用 `./deploy/local/start.sh` 启动 Kong、静态文件服务和 Postgres。manager 的设置都写在项目根目录的 `.env` 里,不使用 Spring 的 profile。工作目录必须是项目根目录。没有 `.env` 时 `start.sh` 会生成:
+在本机运行 `gateway-bootstrap` 模块的 `GatewayApplication` 时,先用 `./deploy/local/start.sh` 启动 Kong、静态文件服务和 Postgres。manager 的设置都写在项目根目录的 `.env` 里,不使用 Spring 的 profile。工作目录必须是项目根目录。没有 `.env` 时 `start.sh` 会生成:
 
 ```text
 # 两个密钥用 openssl rand -hex 32 生成
@@ -213,15 +213,20 @@ SITES_DIR=deploy/local/data/sites
 
 在完整的环境里试用本地代码时,用 `./deploy/dev/install.sh`,它每次都会重新构建 manager。
 
-以上命令都在项目根目录执行。代码都在 Maven 模块 `gateway-manager` 里,按 DDD 分层,包名为 `com.fairylandfuture.gateway`:
+以上命令都在项目根目录执行。代码按 DDD 分层,每层是一个 Maven 模块,模块里只有同名的包,包名都以 `com.fairylandfuture.gateway` 开头:
 
 ```
-common          各层共用的枚举、异常、工具类和 trace id,不依赖其他层
-interfaces      REST 接口、权限检查、定时任务的入口
-application     用例编排和事务
-domain          领域模型、业务规则,以及仓储和外部系统的接口
-infrastructure  MyBatis-Plus、Kong、ACME、文件、配置
+gateway-common          各层共用的枚举、异常、工具类和 trace id,不依赖其他模块
+gateway-domain          领域模型、业务规则,以及仓储和外部系统的接口
+gateway-application     用例编排和事务
+gateway-infrastructure  MyBatis-Plus、Kong、ACME、文件、配置,以及建表用的 schema.sql
+gateway-interfaces      REST 接口、权限检查、定时任务的入口
+gateway-bootstrap       启动类 GatewayApplication 和 application.yml,打包成 manager.jar
 ```
+
+模块的依赖方向是 `bootstrap → interfaces → application → domain → common` 和 `bootstrap → infrastructure → domain`。依赖的版本都写在根目录的 `pom.xml` 里。
+
+只测一个类的测试放在这个类所在的模块。要启动整个应用的测试(继承 `IntegrationTest`)都在 `gateway-bootstrap`,包名与被测的类相同。
 
 各层按类别分包。`interfaces`:
 
@@ -273,7 +278,8 @@ config        配置项和 Spring 配置,并创建领域层需要配置的对象
 ```
 
 `domain` 只依赖 JDK 和 `common` 里的枚举、异常、工具类,只能被 `application` 和 `infrastructure` 引用。
-`interfaces` 只依赖 `application`。`application` 不依赖 `infrastructure` 和 `interfaces`。`ArchitectureTest` 会检查这些约定,以及包之间没有循环依赖、不使用
+`interfaces` 只依赖 `application`。`application` 不依赖 `infrastructure` 和 `interfaces`。大部分约定由模块的依赖保证,违反时不能编译。
+`interfaces` 在编译时仍然能看到 `application` 带入的 `domain`,这一条由 `gateway-bootstrap` 里的 `ArchitectureTest` 检查。它还检查包之间没有循环依赖、不使用
 `record`。
 
 | 位置                                                     | 内容                                                |
@@ -292,7 +298,7 @@ config        配置项和 Spring 配置,并创建领域层需要配置的对象
 | `infrastructure/port/acme/AcmeCertificateAuthority.java` | 与证书机构交互                                      |
 | `infrastructure/persistence/`                            | 数据对象、Mapper 和仓储实现                         |
 | `interfaces/web/security/AccessInterceptor.java`         | 普通用户的权限。新增接口默认只有管理员能访问        |
-| `gateway-manager/src/main/resources/schema.sql`          | 数据表,启动时自动执行。改表结构时在末尾添加可重复执行的语句,并把第一行的版本加 1 |
+| `gateway-infrastructure/src/main/resources/schema.sql`   | 数据表,启动时自动执行。改表结构时在末尾添加可重复执行的语句,并把第一行的版本加 1 |
 | `infrastructure/persistence/migration/`                  | 不适合每次启动都执行的修改,如重建约束、转换数据。每一步只执行一次,完成后记入 `gateway_migrations` |
 
 ### 发布镜像

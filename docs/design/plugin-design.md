@@ -128,7 +128,7 @@ Kong 适配器为每个插件写一个渲染器,把值对象转换成 Kong 的�
 
 ## 4. 数据模型
 
-沿用 [schema.sql](../../gateway-manager/src/main/resources/schema.sql) 的公共字段 `id`、`enabled`、`created_at`、`updated_at`。
+沿用 [schema.sql](../../gateway-infrastructure/src/main/resources/schema.sql) 的公共字段 `id`、`enabled`、`created_at`、`updated_at`。
 `plugin_configs.enabled` 按项目惯例预留,不作为第二个继承开关。
 
 | 表 | 主要字段 | 用途 |
@@ -344,7 +344,7 @@ Kong 拒绝配置返回 `422 KONG_REJECTED`,无响应返回 `503 KONG_UNAVAILABL
 `schema.sql` 负责建表、建索引和可重复执行的结构变更。每次发布结构变更时在末尾追加语句,首行版本加 1,供备份和恢复脚本使用。
 约束重建、数据转换和完成标记统一由 Java 启动迁移处理,沿用现有 SQL 分隔符。`gateway_migrations.version` 单独记录完成的迁移步骤。
 
-1. 启动时先禁止配置写入和下发。当前[首次定时校准延迟 5 秒](../../gateway-manager/src/main/resources/application.yml),迁移可能更久。迁移及启动校验成功前,管理接口和后台任务都不得调用 `change()` 或 `reconcile()` 发布配置。
+1. 启动时先禁止配置写入和下发。当前[首次定时校准延迟 5 秒](../../gateway-bootstrap/src/main/resources/application.yml),迁移可能更久。迁移及启动校验成功前,管理接口和后台任务都不得调用 `change()` 或 `reconcile()` 发布配置。
 2. Java 迁移在事务内取得与 `ConfigPublisher` 相同的变更锁,读完成标记,按顺序执行未完成的步骤。迁移本身不调用会触发下发的 `change()`。
 3. 阶段 1 按[规则 ID 方案](#先稳定规则-id)重建唯一约束。阶段 2 按下表转换插件,用 `IpRestrictionConfig`、`RateLimit` 等值对象校验。直接从旧版本升级时依次执行两步,已经单独升级阶段 1 的部署只做第二步。
 

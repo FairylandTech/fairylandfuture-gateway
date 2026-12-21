@@ -25,13 +25,121 @@
     </licenses>
 
     <modules>
-        <module>gateway-manager</module>
+        <module>gateway-common</module>
+        <module>gateway-domain</module>
+        <module>gateway-application</module>
+        <module>gateway-infrastructure</module>
+        <module>gateway-interfaces</module>
+        <module>gateway-bootstrap</module>
     </modules>
 
     <properties>
         <revision>0.3.0</revision>
         <java.version>25</java.version>
+
+        <!-- 其他依赖的版本由 Spring Boot 管理 -->
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
+        <acme4j.version>5.1.0</acme4j.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
+        <!-- 与 Spring Boot 的版本对应,升级 Spring Boot 时一起检查 -->
+        <springdoc.version>3.3.0</springdoc.version>
+
+        <!-- 测试 -->
+        <archunit.version>1.5.1</archunit.version>
+        <embedded-postgres.version>2.2.3</embedded-postgres.version>
+        <!-- 主版本与部署时的 postgres:17 一致 -->
+        <embedded-postgres-binaries.version>17.12.0</embedded-postgres-binaries.version>
     </properties>
+
+    <!-- 版本都写在这里,各模块的 pom 只写用到了什么 -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.fairylandfuture</groupId>
+                <artifactId>fairylandfuture-gateway-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fairylandfuture</groupId>
+                <artifactId>fairylandfuture-gateway-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fairylandfuture</groupId>
+                <artifactId>fairylandfuture-gateway-application</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fairylandfuture</groupId>
+                <artifactId>fairylandfuture-gateway-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fairylandfuture</groupId>
+                <artifactId>fairylandfuture-gateway-interfaces</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.shredzone.acme4j</groupId>
+                <artifactId>acme4j-client</artifactId>
+                <version>${acme4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>${commons-compress.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.zonky.test</groupId>
+                <artifactId>embedded-postgres</artifactId>
+                <version>${embedded-postgres.version}</version>
+            </dependency>
+            <!-- 测试用的内嵌 Postgres -->
+            <dependency>
+                <groupId>io.zonky.test.postgres</groupId>
+                <artifactId>embedded-postgres-binaries-bom</artifactId>
+                <version>${embedded-postgres-binaries.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- 每个模块都用到的依赖 -->
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 
     <build>
         <plugins>

@@ -7,14 +7,19 @@ GOOD=cert-test.example # Pebble 会把它和下面的管理域名解析到 Kong
 ADMIN=admin.cert-test.example
 
 sandbox_create() { # sandbox_create <目录>,复制运行所需的文件。部署目录是 <目录>/deploy/dev
-  mkdir -p "$1/gateway-manager" "$1/deploy/dev"
-  cp pom.xml Dockerfile .dockerignore "$1/"
+  mkdir -p "$1/deploy/dev"
+  cp pom.xml lombok.config Dockerfile .dockerignore "$1/"
   # 不复制本机安装的 .env、data 和 backups
   cp deploy/dev/*.sh deploy/dev/docker-compose.yml deploy/dev/.env.example "$1/deploy/dev/"
   cp -R deploy/dev/nginx "$1/deploy/dev/"
   cp scripts/cert-test/docker-compose.pebble.yml scripts/cert-test/pebble.json scripts/cert-test/admin-web.conf \
     "$1/deploy/dev/"
-  cp -R gateway-manager/pom.xml gateway-manager/lombok.config gateway-manager/src "$1/gateway-manager/"
+  local module
+  for module in gateway-*; do # 全部 Maven 模块,不复制构建结果
+    [[ -f $module/pom.xml ]] || continue
+    mkdir -p "$1/$module"
+    cp -R "$module/pom.xml" "$module/src" "$1/$module/"
+  done
 }
 
 sandbox_env() { # sandbox_env <目录>,其余设置由 install.sh 生成
