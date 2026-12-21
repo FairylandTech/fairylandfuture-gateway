@@ -3,6 +3,7 @@
 **方案 C 已在 0.3.0 实现,用法见 [API 使用说明](api.md#访问控制)。** 尚未完成第 8 节的真实环境验收,CORS 和请求大小限制还没有在真实的 `kong:3.9.5` 上验证。实现与本文的差别:
 
 - 修改站点时 `ruleId` 重复或不属于该站点,返回 `422 VALIDATION_FAILED`,`details` 带 `ruleId`。
+- 修改站点传 `preservePlugins: true` 时,如果会删除有插件设置的规则,新增的规则又没有填写 `initialPlugins`,返回 `409 CONFLICT`。避免漏传 `ruleId` 改路径时,新路径失去原来的保护。
 - 管理页面在单独部署的前端仓库实现,manager 只提供第 5 节的接口。
 - 有效配置的查询结果另外给出 `rateLimitBy` 和 `httpRedirectStatus`,预览的每条规则也给出它们的前后值。
 - 迁移在全部 Spring 单例创建之后、管理 API 开始监听和定时任务开始之前执行,所以迁移和启动检查完成前不会有任何下发。

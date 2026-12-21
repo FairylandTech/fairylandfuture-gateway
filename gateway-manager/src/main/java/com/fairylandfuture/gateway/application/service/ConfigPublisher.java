@@ -3,6 +3,7 @@ package com.fairylandfuture.gateway.application.service;
 import com.fairylandfuture.gateway.application.contract.result.ProxyStatus;
 import com.fairylandfuture.gateway.common.enums.ErrorCode;
 import com.fairylandfuture.gateway.common.exception.DomainException;
+import com.fairylandfuture.gateway.common.exception.ProxyFileException;
 import com.fairylandfuture.gateway.common.exception.ProxyRejectedException;
 import com.fairylandfuture.gateway.common.exception.ProxyUnavailableException;
 import com.fairylandfuture.gateway.common.support.Elapsed;
@@ -94,7 +95,7 @@ public class ConfigPublisher {
 
     /**
      * 在后台保存不能丢的修改,例如刚签好的证书:丢了只能重新向证书机构申请,会消耗签发额度。与 change 的区别:
-     * 排队不限时间,没有调用方在等;Kong 没有响应时照常提交,由 {@link #reconcile} 补发。
+     * 排队不限时间,没有调用方在等;Kong 没有响应,或者写不了 kong.yml 时照常提交,由 {@link #reconcile} 补上。
      * Kong 拒绝的是还没确认的证书(包括这次保存的)时,换回原来的证书后照常提交;
      * 去掉这些证书后仍然拒绝时回滚并抛出异常。
      */
@@ -110,6 +111,9 @@ public class ConfigPublisher {
                 rejected = publish(proxy::apply);
             } catch (ProxyUnavailableException e) {
                 log.warn("Kong 没有响应,修改照常保存,由自动修复补发:{}", e.getMessage());
+                return DurableChange.DEFERRED;
+            } catch (ProxyFileException e) {
+                log.error("Kong 已经加载新配置,但没能写入 kong.yml,修改照常保存,由自动修复补写", e);
                 return DurableChange.DEFERRED;
             }
             log.info("配置已下发,等待其他修改 {} ms,处理 {} ms",
@@ -248,9 +252,9 @@ public class ConfigPublisher {
         private static final DurableChange DEFERRED = new DurableChange(false, Set.of());
 
         /**
-         * Kong 是否已经加载。false 表示已经保存,等待补发。
+         * 是否已经完整下发。false 表示已经保存,Kong 或 kong.yml 还不是最新的,等待自动修复。
          */
-        private final boolean loaded;
+        private final boolean delivered;
         /**
          * Kong 拒绝、已经换回原来证书的域名。
          */

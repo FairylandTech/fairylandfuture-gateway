@@ -1,5 +1,6 @@
 package com.fairylandfuture.gateway.infrastructure.port.kong;
 
+import com.fairylandfuture.gateway.common.exception.ProxyFileException;
 import com.fairylandfuture.gateway.infrastructure.config.GatewayProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -33,7 +34,7 @@ class KongConfigFile {
     }
 
     /**
-     * 先写临时文件再改名,断电时也不会留下只写了一半的配置。
+     * 先写临时文件再改名,断电时也不会留下只写了一半的配置。写不了时抛出 {@link ProxyFileException}。
      */
     void write(String yaml) {
         Path file = file();
@@ -50,7 +51,7 @@ class KongConfigFile {
                 Files.deleteIfExists(temp);
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("写入 " + file + " 失败", e);
+            throw new ProxyFileException("写入 " + file + " 失败", e);
         }
     }
 

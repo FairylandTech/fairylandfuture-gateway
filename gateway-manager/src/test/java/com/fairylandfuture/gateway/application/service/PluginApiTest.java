@@ -249,6 +249,51 @@ class PluginApiTest extends IntegrationTest {
     }
 
     /**
+     * 忘了带 ruleId 就改路径时,规则会变成新规则,原来的访问密钥随旧规则删除,新路径直接公开。
+     * 所以不保存,要求调用方说明是改路径还是新规则。
+     */
+    @Test
+    void renamingAProtectedRuleWithoutItsIdIsRejected() {
+        put(alice, SITES + "1/rules/1/plugins/key-auth", "{\"mode\":\"OVERRIDE\",\"config\":{}}");
+        String site = """
+                {"name":"订单","domains":["api.example.com"],"preservePlugins":true,
+                 "rules":[%s,{"path":"/orders/","type":"PROXY","upstream":"web"}]}""";
+        String before = kong.config;
+        int loads = kong.loads;
+
+        assertThat(put(alice, SITES + "1", site.formatted("{\"path\":\"/v2/\",\"type\":\"PROXY\",\"upstream\":\"web\"}")))
+                .hasStatus(409).bodyJson().isLenientlyEqualTo("""
+                        {"errorCode":"CONFLICT","details":{"removedRuleIds":[1],"newPaths":["/v2/"]}}""");
+        assertThat(kong.loads).isEqualTo(loads);
+        assertThat(kong.config).isEqualTo(before);
+
+        assertThat(put(alice, SITES + "1", site.formatted(
+                "{\"ruleId\":1,\"path\":\"/v2/\",\"type\":\"PROXY\",\"upstream\":\"web\"}"))).as("带上编号").hasStatusOk();
+        assertThat(kong.config).contains("- /v2/", "name: key-auth");
+
+        assertThat(put(alice, SITES + "1", site.formatted(
+                "{\"path\":\"/v3/\",\"type\":\"PROXY\",\"upstream\":\"web\",\"initialPlugins\":{}}")))
+                .as("说明是没有插件的新规则").hasStatusOk();
+        assertThat(kong.config).contains("- /v3/").doesNotContain("name: key-auth");
+    }
+
+    /**
+     * 只删除规则,或者删除的规则没有自己的插件时,不会丢失保护,不需要说明。
+     */
+    @Test
+    void removingRulesOrReplacingUnprotectedOnesIsAllowed() {
+        put(alice, SITES + "1/rules/1/plugins/key-auth", "{\"mode\":\"OVERRIDE\",\"config\":{}}");
+        String site = "{\"name\":\"订单\",\"domains\":[\"api.example.com\"],\"preservePlugins\":true,\"rules\":[%s]}";
+        String protectedRule = "{\"path\":\"/api/\",\"type\":\"PROXY\",\"upstream\":\"web\"}";
+        assertThat(put(alice, SITES + "1", site.formatted(
+                protectedRule + ",{\"path\":\"/new/\",\"type\":\"PROXY\",\"upstream\":\"web\"}")))
+                .as("被替换的规则没有插件").hasStatusOk();
+        assertThat(put(alice, SITES + "1", site.formatted("{\"path\":\"/new/\",\"type\":\"PROXY\",\"upstream\":\"web\"}")))
+                .as("只删除规则").hasStatusOk();
+        assertThat(count("plugin_configs")).isZero();
+    }
+
+    /**
      * 旧的调用方按原来的全量语义保存三项访问控制:空值表示恢复继承,已有的禁用不变,其他插件不受影响。
      * 返回的旧字段只是本层的覆盖,原样提交回来不会把继承变成覆盖。
      */

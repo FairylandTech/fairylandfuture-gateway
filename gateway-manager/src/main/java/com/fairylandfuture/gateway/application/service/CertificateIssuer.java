@@ -119,16 +119,16 @@ public class CertificateIssuer {
             X509Certificate leaf = issued.leaf();
             Instant expiresAt = leaf.getNotAfter().toInstant();
             Instant renewAt = RenewalPolicy.firstRenewal(domain, leaf, suggestRenewal(domain, leaf));
-            // Kong 没有响应时证书照常保存,不算失败:回滚后只能重新签发
+            // Kong 没有响应或写不了 kong.yml 时证书照常保存,不算失败:回滚后只能重新签发
             ConfigPublisher.DurableChange saved = publisher.changeDurably(
                     () -> certificates.saveIssued(issued, authority.directory(), expiresAt, renewAt));
             if (saved.isRejected(domain)) {
                 return; // 已经换回原来的证书并记了一次失败
             }
-            if (saved.isLoaded()) {
+            if (saved.isDelivered()) {
                 log.info("{} 的证书已签发,{} 到期,计划 {} 续期", domain, expiresAt, renewAt);
             } else {
-                log.warn("{} 的证书已签发并保存,{} 到期,计划 {} 续期。Kong 没有响应,由自动修复下发",
+                log.warn("{} 的证书已签发并保存,{} 到期,计划 {} 续期。配置还没有完整下发,由自动修复补上",
                         domain, expiresAt, renewAt);
             }
         } catch (InterruptedException e) {

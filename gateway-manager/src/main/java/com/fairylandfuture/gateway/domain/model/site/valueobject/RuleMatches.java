@@ -80,6 +80,13 @@ public final class RuleMatches {
     }
 
     /**
+     * 没有被对应的原有规则,保存时会删除。
+     */
+    public List<SiteRule> getUnmatched() {
+        return unmatched;
+    }
+
+    /**
      * 旧的调用方不传编号,只增删路径末尾的 / 时,找到原来那条静态规则。只有一条时才返回,只用来沿用它的 stripPrefix,
      * 不沿用编号。
      */

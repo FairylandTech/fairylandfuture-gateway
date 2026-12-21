@@ -127,7 +127,8 @@ public class SiteRequest {
                 + "设置后,请求失败时不会自动重试", example = "360")
         private Integer readTimeout;
         @Schema(description = "新规则上的插件,以插件名为键,值与插件接口的请求体相同。新建站点时可以使用;"
-                + "修改站点时要同时传 preservePlugins: true,并且只能用在对应后确定为新增的规则上")
+                + "修改站点时要同时传 preservePlugins: true,并且只能用在对应后确定为新增的规则上。"
+                + "同一次修改会删除有插件的规则时,新增的规则必须填写,没有插件时填写 {},否则返回 409")
         private Map<String, @Valid PluginRequest> initialPlugins;
 
         private RuleCommand toCommand() {

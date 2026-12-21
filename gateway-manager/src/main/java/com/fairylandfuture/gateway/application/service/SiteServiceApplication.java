@@ -36,9 +36,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
 
 @Slf4j
 @Service
@@ -205,6 +209,9 @@ public class SiteServiceApplication {
             // 在锁里对应:读到的原有规则不会被其他修改改变
             RuleMatches matches = site.matchRules(ruleIds(command), paths);
             checkInitialOnNewRules(command, matches);
+            if (command.isPreservePlugins()) {
+                checkPluginsNotLost(id, command, paths, matches);
+            }
             Map<Long, SiteRuleType> previousTypes = site.getRules().stream()
                     .collect(toMap(SiteRule::getId, SiteRule::getType));
             long ownerId = resolveOwner(caller, command.getOwner(), site.getOwnerId());
@@ -240,6 +247,31 @@ public class SiteServiceApplication {
         });
         log.info("站点 {} 已修改,域名 {},所有者 {}", id, DomainName.summarize(updated.getDomains()), updated.getOwnerName());
         return result(updated);
+    }
+
+    /**
+     * 忘了带 ruleId 就修改路径时,规则会变成新规则,原来的访问密钥等插件随旧规则删除,新路径直接公开。
+     * 所以同时删除有插件的规则、又新增规则时,新增的规则要写明 initialPlugins,表示确实是新规则。
+     */
+    private void checkPluginsNotLost(long siteId, SiteCommand command, List<RulePath> paths, RuleMatches matches) {
+        List<String> added = IntStream.range(0, paths.size())
+                .filter(i -> matches.get(i).isEmpty() && command.getRules().get(i).getInitialPlugins() == null)
+                .mapToObj(i -> paths.get(i).getValue()).toList();
+        if (added.isEmpty() || matches.getUnmatched().isEmpty()) {
+            return;
+        }
+        Set<Long> configured = plugins.findBySite(siteId).stream().map(config -> config.getTarget().getRuleId())
+                .filter(Objects::nonNull).collect(toSet());
+        List<SiteRule> removed = matches.getUnmatched().stream()
+                .filter(rule -> configured.contains(rule.getId())).toList();
+        if (removed.isEmpty()) {
+            return;
+        }
+        throw DomainException.conflict(ErrorCode.CONFLICT, "规则 " + removed.stream()
+                        .map(rule -> rule.getId() + "(" + rule.getPath() + ")").collect(joining("、"))
+                        + " 会连同它的插件设置一起删除,同时新增了 " + String.join("、", added)
+                        + "。如果是修改路径,请带上 ruleId;如果是新规则,请填写 initialPlugins,没有插件时填写 {}",
+                Map.of("removedRuleIds", removed.stream().map(SiteRule::getId).toList(), "newPaths", added));
     }
 
     private List<RateLimit> legacyLimits(SiteCommand command) {

@@ -18,6 +18,7 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.Signature;
@@ -297,6 +298,37 @@ class CertificateTest extends IntegrationTest {
 
         assertThat(kongCertificates()).singleElement()
                 .satisfies(entry -> assertThat(entry.get("snis")).isEqualTo(List.of(Map.of("name", DOMAIN))));
+        assertThat(Files.readString(kongYml())).isEqualTo(kong.config);
+        assertThat(acme.issued).isEqualTo(1);
+        assertThat(unconfirmed()).isZero();
+    }
+
+    /**
+     * 目录没有权限、磁盘满等原因写不了 kong.yml 时,签好的证书同样不能丢失。
+     */
+    @Test
+    void keepsCertificateWhenKongYmlCannotBeWrittenAndWritesItLater() throws IOException {
+        createSite(DOMAIN, "/", "a");
+        Files.delete(kongYml());
+        Path blocker = Files.createDirectories(kongYml().resolve("blocker")); // 不为空的目录不能被文件替换
+        try {
+            for (int i = 0; i < 3; i++) {
+                worker.runOnce();
+                makeFailedDue();
+            }
+
+            assertThat(acme.issued).as("kong.yml 写不进去期间只签发一次").isEqualTo(1);
+            assertThat(status().getState()).isEqualTo(CertificateState.ACTIVE);
+            assertThat(status().getLastError()).as("写不了 kong.yml 不算签发失败").isNull();
+            assertThat(kongCertificates()).as("Kong 已经加载").hasSize(1);
+        } finally {
+            Files.deleteIfExists(blocker);
+            Files.deleteIfExists(kongYml());
+        }
+
+        reconcile();
+
+        assertThat(kongCertificates()).hasSize(1);
         assertThat(Files.readString(kongYml())).isEqualTo(kong.config);
         assertThat(acme.issued).isEqualTo(1);
         assertThat(unconfirmed()).isZero();

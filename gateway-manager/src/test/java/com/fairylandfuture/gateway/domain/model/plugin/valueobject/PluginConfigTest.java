@@ -105,6 +105,18 @@ class PluginConfigTest {
                 "headers", List.of("X Bad")))).hasMessageContaining("headers");
     }
 
+    /**
+     * 浏览器发出的来源不带默认端口和多余的 0。只有一个来源时 Kong 原样返回填写的值,不一致时浏览器会拒绝。
+     */
+    @Test
+    void corsOriginsAreWrittenLikeBrowsersSendThem() {
+        var cors = (CorsConfig) parse("cors", PluginScope.RULE, Map.of("origins", List.of("https://a.example:443",
+                "http://b.example:80", "https://c.example:80", "http://d.example:443", "https://e.example:08443",
+                "https://a.example")));
+        assertThat(cors.getOrigins()).containsExactly("https://a.example", "http://b.example", "https://c.example:80",
+                "http://d.example:443", "https://e.example:8443");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"https://*.example.com", "https://example.com/", "example.com", "https://a.example:0",
             "https://a.example:70000", "https://a.(b).example", "ftp://a.example"})

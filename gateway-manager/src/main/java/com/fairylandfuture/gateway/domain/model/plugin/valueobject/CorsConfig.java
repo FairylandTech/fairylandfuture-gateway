@@ -33,7 +33,7 @@ public final class CorsConfig implements PluginConfig {
     private static final Pattern HEADER = Pattern.compile("[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}");
 
     /**
-     * 允许的来源,如 https://app.example.com,或者只有一项 *。
+     * 允许的来源,如 https://app.example.com,不带默认端口,或者只有一项 *。
      */
     private final List<String> origins;
     /**
@@ -84,14 +84,24 @@ public final class CorsConfig implements PluginConfig {
             }
             return origins;
         }
-        for (String origin : origins) {
-            Matcher matcher = ORIGIN.matcher(origin);
-            if (!matcher.matches() || matcher.group(3) != null
-                    && (Integer.parseInt(matcher.group(3)) < 1 || Integer.parseInt(matcher.group(3)) > 65535)) {
-                throw reader.invalid("origins", "应为 https://域名[:端口] 这样完整的来源,不支持通配和正则");
-            }
+        return origins.stream().map(origin -> normalize(origin, reader)).distinct().toList();
+    }
+
+    /**
+     * 按浏览器发出的写法保存,不带默认端口。只有一个来源时,Kong 把填写的值原样写进响应头,写法不同时浏览器会拒绝。
+     */
+    private static String normalize(String origin, ConfigReader reader) {
+        Matcher matcher = ORIGIN.matcher(origin);
+        String port = matcher.matches() ? matcher.group(3) : null;
+        if (!matcher.matches() || port != null && (Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535)) {
+            throw reader.invalid("origins", "应为 https://域名[:端口] 这样完整的来源,不支持通配和正则");
         }
-        return origins;
+        String scheme = matcher.group(1);
+        String host = scheme + "://" + matcher.group(2);
+        if (port == null || Integer.parseInt(port) == (scheme.equals("https") ? 443 : 80)) {
+            return host;
+        }
+        return host + ":" + Integer.parseInt(port);
     }
 
     private static List<String> methods(ConfigReader reader) {
