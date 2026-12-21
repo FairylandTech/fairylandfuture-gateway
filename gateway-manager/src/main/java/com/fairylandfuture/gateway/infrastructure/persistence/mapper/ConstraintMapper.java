@@ -38,9 +38,6 @@ public interface ConstraintMapper {
     @Update("alter table ${table} add constraint ${name} unique (${columns}) deferrable initially deferred")
     void addDeferredUnique(@Param("table") String table, @Param("name") String name, @Param("columns") String columns);
 
-    @Update("alter table ${table} drop constraint if exists ${name}")
-    void dropConstraint(@Param("table") String table, @Param("name") String name);
-
     /**
      * 立即检查当前事务里延迟的约束,违反时抛出异常。之后的修改也立即检查。
      */

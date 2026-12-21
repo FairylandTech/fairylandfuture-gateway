@@ -294,6 +294,22 @@ class PluginApiTest extends IntegrationTest {
     }
 
     /**
+     * 访问密钥不适用于 STATIC 规则,要先删除这项设置才能修改类型。
+     */
+    @Test
+    void ruleCanBecomeStaticOnlyAfterRemovingKeyAuth() {
+        put(alice, SITES + "1/rules/1/plugins/key-auth", "{\"mode\":\"OVERRIDE\",\"config\":{}}");
+        String toStatic = """
+                {"name":"订单","domains":["api.example.com"],"preservePlugins":true,
+                 "rules":[{"ruleId":1,"path":"/api/","type":"STATIC"}]}""";
+        assertThat(put(alice, SITES + "1", toStatic)).hasStatus(409).bodyJson()
+                .isLenientlyEqualTo("{\"errorCode\":\"CONFLICT\",\"details\":{\"ruleId\":1,\"plugin\":\"key-auth\"}}");
+
+        assertThat(callAs(alice, HttpMethod.DELETE, SITES + "1/rules/1/plugins/key-auth", null)).hasStatus(204);
+        assertThat(put(alice, SITES + "1", toStatic)).hasStatusOk();
+    }
+
+    /**
      * 旧的调用方按原来的全量语义保存三项访问控制:空值表示恢复继承,已有的禁用不变,其他插件不受影响。
      * 返回的旧字段只是本层的覆盖,原样提交回来不会把继承变成覆盖。
      */

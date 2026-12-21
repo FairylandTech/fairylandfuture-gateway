@@ -45,13 +45,6 @@ public final class RateLimit implements PluginConfig {
                 reader.integer("hour", 1, Integer.MAX_VALUE));
     }
 
-    /**
-     * 从 0.2.x 的规则还原。全部为 null 表示没有设置限流,返回 null。
-     */
-    public static RateLimit restore(Integer second, Integer minute, Integer hour) {
-        return second == null && minute == null && hour == null ? null : new RateLimit(second, minute, hour);
-    }
-
     @Override
     public Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<>();

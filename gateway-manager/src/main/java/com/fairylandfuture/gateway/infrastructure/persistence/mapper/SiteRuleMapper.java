@@ -31,7 +31,6 @@ public interface SiteRuleMapper extends BaseMapper<SiteRuleDO> {
 
     /**
      * 修改一条规则的全部内容,不保留旧值:为 null 的字段写入 null,例如改为 STATIC 后的 upstream_id、取消的读超时。
-     * require_key 和 limit_* 是 0.2.x 的访问控制,0.3.0 起改存在 plugin_configs,不再修改。
      * 只修改属于该站点的规则,返回修改的行数。
      */
     @Update("""

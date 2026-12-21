@@ -226,7 +226,6 @@ class SiteRepositoryImpl implements SiteRepository {
 
     /**
      * 有编号的规则原地修改,没有的新增。交换两条规则的路径或顺序时,唯一约束在提交前才检查。
-     * 0.3.0 起访问控制保存在 plugin_configs,不再写 require_key 和 limit_* 列。
      */
     private void saveRules(long siteId, List<SiteRule> siteRules) {
         for (int i = 0; i < siteRules.size(); i++) {

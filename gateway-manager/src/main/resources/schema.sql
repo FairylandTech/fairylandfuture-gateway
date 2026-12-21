@@ -1,4 +1,4 @@
--- 表结构版本:7
+-- 表结构版本:8
 -- manager 每次启动都会完整执行一遍本文件,所以每条语句都必须可以重复执行(if not exists 等)。
 -- 修改表结构时不要改已有的建表语句,它们对已有的数据库不起作用。在文件末尾添加新的语句,并把第一行的版本加 1。
 -- 备份和恢复的脚本用第一行的版本判断备份能否恢复。
@@ -292,40 +292,7 @@ comment on column audit_logs.enabled is '是否启用:true 启用,false 停用�
 comment on column audit_logs.created_at is '创建时间,即操作时间';
 comment on column audit_logs.updated_at is '更新时间';
 
--- 站点的限流、IP 黑白名单和接口鉴权。
-
-alter table site_rules
-    add column if not exists require_key  boolean not null default false
-        constraint site_rules_require_key_check check (type = 'PROXY' or not require_key),
-    add column if not exists limit_second int check (limit_second > 0),
-    add column if not exists limit_minute int check (limit_minute > 0),
-    add column if not exists limit_hour   int check (limit_hour > 0);
-comment on column site_rules.require_key is '0.2.x:访问时是否必须带上站点的访问密钥。0.3.0 起改存在 plugin_configs,不再修改';
-comment on column site_rules.limit_second is '0.2.x:每秒最多的请求数。0.3.0 起改存在 plugin_configs,不再修改';
-comment on column site_rules.limit_minute is '0.2.x:每分钟最多的请求数。0.3.0 起改存在 plugin_configs,不再修改';
-comment on column site_rules.limit_hour is '0.2.x:每小时最多的请求数。0.3.0 起改存在 plugin_configs,不再修改';
-
-create table if not exists site_ip_rules
-(
-    id         bigint generated always as identity primary key,
-    site_id    bigint      not null references sites (id) on delete cascade,
-    position   int         not null,
-    action     text        not null check (action in ('ALLOW', 'DENY')),
-    cidr       text        not null,
-    enabled    boolean     not null default true,
-    created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now(),
-    unique (site_id, position)
-);
-comment on table site_ip_rules is '0.2.x 的站点 IP 黑白名单。0.3.0 起改存在 plugin_configs,这张表不再修改,以后的版本删除';
-comment on column site_ip_rules.id is '主键 ID';
-comment on column site_ip_rules.site_id is '所属站点 ID,删除站点时一起删除';
-comment on column site_ip_rules.position is '在站点中的顺序,从 0 开始';
-comment on column site_ip_rules.action is '作用:ALLOW 白名单,DENY 黑名单';
-comment on column site_ip_rules.cidr is 'IP 或网段,IPv4 或 IPv6';
-comment on column site_ip_rules.enabled is '是否启用:true 启用,false 停用。预留,程序暂未使用';
-comment on column site_ip_rules.created_at is '创建时间';
-comment on column site_ip_rules.updated_at is '更新时间';
+-- 接口鉴权用的访问密钥。
 
 create table if not exists site_keys
 (
@@ -427,7 +394,8 @@ comment on column gateway_migrations.created_at is '创建时间,即这个步骤
 comment on column gateway_migrations.updated_at is '更新时间';
 
 -- 插件配置的继承:全局、站点和规则三层,每层只保存显式的设置。
--- 已有的 IP 黑白名单、访问密钥和限流由 manager 启动时的迁移转换过来。
+-- 0.2.x 的 IP 黑白名单、访问密钥和限流(site_ip_rules 表,site_rules 的 require_key 和 limit_* 列)不再使用,
+-- 也不在这里删除:本文件先于 manager 的检查执行,删除后就无法发现还没有转换的设置。
 
 -- plugin_configs 用 (site_id, rule_id) 引用规则,保证规则属于这个站点。外键要求被引用的列有不可延迟的唯一索引
 create unique index if not exists site_rules_site_id_id_idx on site_rules (site_id, id);
