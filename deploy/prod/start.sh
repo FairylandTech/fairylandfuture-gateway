@@ -6,24 +6,15 @@
 # 例如:./start.sh /srv/gateway v0.2.0
 set -euo pipefail
 
-die() { echo "错误:$*" >&2; exit 1; }
+cd "$(dirname "$0")"
+. ./lib.sh
 usage="用法:./start.sh <数据根目录> [manager 版本],例如 ./start.sh /srv/gateway v0.2.0"
 [[ $# -ge 1 && $# -le 2 ]] || die "$usage"
-# 合并连续的 /,去掉末尾的 /。HOME 以 / 结尾时,~/data 会展开成带 // 的路径
-clean_path() { local p; p=$(printf '%s' "$1" | tr -s /); printf '%s' "${p%/}"; }
 data_dir=$(clean_path "$1") version=${2:-}
-[[ $data_dir =~ ^/[A-Za-z0-9._/-]+$ && ! $data_dir =~ (^|/)\.\.?(/|$) ]] ||
-  die "数据根目录要用绝对路径,只能包含字母、数字和 . _ - /,不能是根目录 /,也不能包含 . 或 .. 目录。$usage"
+valid_data_dir "$data_dir" || die "数据根目录${DATA_DIR_RULE}。$usage"
 [[ -z $version || $version =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || die "manager 版本的格式不正确:$version"
+require openssl
 
-cd "$(dirname "$0")"
-for c in docker openssl; do command -v "$c" >/dev/null || die "缺少命令 $c"; done
-docker info >/dev/null 2>&1 || die "无法连接 Docker:确认它已启动,且当前用户有权限"
-docker compose version >/dev/null 2>&1 || die "缺少 Docker Compose 插件"
-KONG_IMAGE=$(awk '$1 == "image:" && $2 ~ /^kong:/ { print $2; exit }' docker-compose.yml)
-[[ -n $KONG_IMAGE ]] || die "docker-compose.yml 里没有找到 Kong 镜像"
-
-env_value() { sed -n "s/^$1=//p" .env | tail -1; } # env_value <名称>,读取 .env 里的值
 set_env() { # set_env <名称> <值>
   (
     umask 077
@@ -33,8 +24,6 @@ set_env() { # set_env <名称> <值>
   mv .env.tmp .env
   echo "已在 .env 中设置 $1"
 }
-# 是否启用了单独部署的管理前端。不能用 grep -q:它提前退出时,docker 会写入失败,在 pipefail 下被当作没有启用
-web_enabled() { docker compose config --services | grep -x admin-web >/dev/null; }
 set_if_empty() { [[ -n $(env_value "$1") ]] || set_env "$1" "$2"; }
 
 # 换一个目录会连到空数据库,已有的网站都会失效,所以不能只靠参数切换

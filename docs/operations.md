@@ -12,7 +12,7 @@
 
 - 三份 `nginx/default.conf` 内容相同。`deploy/dev` 和 `deploy/prod` 的服务设置也相同,修改时一起改。
 - `docker compose` 命令要在部署目录里执行,例如 `cd deploy/dev && docker compose logs manager`。
-- [备份和迁移](#备份和迁移)只支持 `deploy/dev`。
+- `deploy/dev` 和 `deploy/prod` 都支持[备份和迁移](#备份和迁移)。两边的 `lib.sh`、`backup.sh` 和 `restore.sh` 内容相同,修改时一起改。
 
 ## 本机开发
 
@@ -61,7 +61,7 @@ cd /opt/fairylandfuture-gateway
 - `.env` 里有随机生成的密码和密钥,要另外备份。只有数据没有 `.env` 时不能启动。
 - 镜像不公开时,先运行 `docker login ghcr.io`。
 - 查看日志等操作在同一目录里执行,例如 `docker compose logs manager`。
-- `backup.sh` 和 `restore.sh` 只支持 `deploy/dev`,不能用在这里。
+- 用同一目录里的 `backup.sh` 和 `restore.sh` 备份和恢复,见[备份和迁移](#备份和迁移)。
 
 已经用 `./deploy/dev/install.sh` 部署的网关改用这种方式时,把 `deploy/dev/.env` 复制到 `start.sh` 旁边,数据根目录填写 `deploy/dev/data`
 的绝对路径,例如 `./start.sh /path/to/fairylandfuture-gateway/deploy/dev/data`。
@@ -72,9 +72,9 @@ cd /opt/fairylandfuture-gateway
 |-----------------------------|-----------------------------------------------------------------------|
 | `./scripts/smoke.sh`        | 在已部署的网关上临时添加并删除一个站点,检查 API、Kong、静态文件、访问控制和权限。默认检查 `deploy/dev`,检查 `start.sh` 部署的网关时加上它所在的目录,例如 `./scripts/smoke.sh /opt/fairylandfuture-gateway` |
 | `./scripts/cert-test.sh`    | 证书签发、续期、管理域名和单独部署的管理前端(用一个简单的 nginx 代替)。使用测试证书机构 Pebble,不需要域名和公网    |
-| `./scripts/migrate-test.sh` | 演练备份、删除、在新目录恢复                                          |
+| `./scripts/migrate-test.sh` | 演练备份、删除、在新目录恢复。默认用 `deploy/dev`,加上 `prod` 时用 `deploy/prod`:`./scripts/migrate-test.sh prod` |
 
-后两个用 `deploy/dev` 和当前代码临时另起一套独立的网关,使用 18080、18443、18088 端口,不影响正在运行的网关,结束后自动删除。不要同时运行这两个。
+后两个用当前代码临时另起一套独立的网关,使用 18080、18443、18088 端口,不影响正在运行的网关,结束后自动删除。不要同时运行这两个。
 
 ## 日志
 
@@ -101,11 +101,29 @@ git pull
 ./deploy/dev/install.sh
 ```
 
-用 `start.sh` 部署时,用新版本的 `deploy/prod` 覆盖服务器上的文件(保留 `.env`),再用新的版本号运行 `start.sh`。
+用 `start.sh` 部署时,先用新版本的 `deploy/prod` 覆盖服务器上的文件,保留 `.env` 和 `backups`,再备份和更新。覆盖文件不影响正在运行的网关:
 
-只更新 manager 时网站访问不中断;Kong 的镜像或设置有变化时会短暂中断。manager 启动时会自动添加缺少的表和字段,不能直接退回旧版本;需要退回时,用更新前的备份恢复。
+```bash
+cd /opt/fairylandfuture-gateway
+./backup.sh
+./start.sh /srv/gateway v0.3.0
+```
+
+只更新 manager 时网站访问不中断;Kong 的镜像或设置有变化时会短暂中断。
 
 只支持从 0.2.3 更新。更早的版本要先更新到 0.2.3(提交 `9b057e4`),按那个版本的 `docs/operations.md` 操作,确认正常后再更新到新版本。`deploy/dev/install.sh` 发现项目根目录有 0.2.2 或更早版本的 `.env` 时会拒绝执行,不影响正在运行的网关。
+
+### 退回旧版本
+
+manager 启动时会自动添加缺少的表和字段,所以不能只换回旧版本,还要恢复更新前的备份。备份之后的修改会丢失。
+
+用 `start.sh` 部署时:
+
+1. 把 `.env` 里的 `MANAGER_VERSION` 改成更新前的版本,例如 `v0.2.3`。这时不要运行 `start.sh`,否则旧版本会连到新版本的数据库。
+2. 运行 `./restore.sh backups/gateway-日期-时间.tar --replace`,使用更新前的备份。它先备份现有数据,再恢复数据,最后启动旧版本。新版本的 manager 无法启动时也可以这样退回。
+
+用 `deploy/dev` 部署时,先把代码换回更新前的版本,再运行 `./deploy/dev/restore.sh 备份文件 --replace`。
+0.2.3 的脚本要求 manager 能正常启动。退回 0.2.3 而 manager 无法启动时,先在 `deploy/dev` 里运行 `docker compose down`,把 `data` 移到别处,再运行 `restore.sh`,不加 `--replace`。
 
 ### 升级到 0.3.0
 
@@ -244,28 +262,31 @@ ssh -L 8089:127.0.0.1:8089 用户@服务器
 
 ## 备份和迁移
 
-只支持 `deploy/dev`。在项目根目录执行:
+`deploy/dev` 和 `deploy/prod` 的用法相同,都在部署目录里执行:`deploy/dev`,或者服务器上 `start.sh` 所在的目录。需要 `openssl`、`curl` 和 `tar`。
 
 ```text
-./deploy/dev/backup.sh            # 生成 deploy/dev/backups/gateway-日期-时间.tar
-./deploy/dev/backup.sh --keep 7   # 同时只保留最近 7 份
+./backup.sh            # 生成 backups/gateway-日期-时间.tar
+./backup.sh --keep 7   # 同时只保留最近 7 份
 ```
 
 - 包含数据库(站点、证书、账号)和静态文件。备份期间暂停 manager,管理 API 短暂不可用,网站访问不受影响。
 - 不包含 `.env`。其中的 `GATEWAY_MASTER_KEY` 用来解密证书私钥,**没有它就不能恢复备份**。请把 `.env` 另外保存,不要和备份放在一起。
-- 备份默认保存在本机,应再复制到其他机器。每天凌晨 3 点自动备份可以用 `crontab -e` 添加:
+- 备份保存在部署目录的 `backups` 里,不在 `DATA_DIR` 里。空间不够时,可以把 `backups` 换成指向其他磁盘的符号链接。
+- 备份默认保存在本机,应再复制到其他机器。先手动备份一次,再用 `crontab -e` 添加每天凌晨 3 点的自动备份,目录换成实际的部署目录:
 
   ```text
-  0 3 * * * cd /path/to/fairylandfuture-gateway && ./deploy/dev/backup.sh --keep 7 >> deploy/dev/backups/backup.log 2>&1
+  0 3 * * * cd /opt/fairylandfuture-gateway && ./backup.sh --keep 7 >> backups/backup.log 2>&1
   ```
 
 迁移到新服务器:
 
-1. 旧服务器:运行 `./deploy/dev/backup.sh`。之后不要再修改站点,否则新服务器上没有这些修改。
-2. 把代码、备份文件和旧服务器的 `deploy/dev/.env` 复制到新服务器,`.env` 放在 `deploy/dev` 里。需要时修改 `.env` 里的端口和网段。
-3. 新服务器:运行 `./deploy/dev/restore.sh 备份文件`。不用先运行 `install.sh`。
+1. 旧服务器:运行 `./backup.sh`。之后不要再修改站点,否则新服务器上没有这些修改。
+2. 把部署文件、备份文件和旧服务器的 `.env` 复制到新服务器。`deploy/dev` 需要全部代码,`deploy/prod` 只需要这个目录,`.env` 都放在部署目录里。需要时修改 `.env` 里的端口、网段和 `DATA_DIR`。
+3. 新服务器:运行 `./restore.sh 备份文件`。不用先运行 `install.sh` 或 `start.sh`。
 4. 让后端在新服务器上可用:后端容器加入 `fairylandfuture-gateway-net`;后端地址有变化时,用 `PUT /api/v1/upstreams/{id}` 修改。
 5. 修改 DNS 之前,按 `restore.sh` 最后显示的命令检查每个域名。原有证书可以直接使用,不会重新签发。
 6. 把 DNS 改到新服务器,确认访问正常后再停掉旧服务器。
 
-当前网关已有数据时,`restore.sh` 会拒绝执行。加上 `--replace` 后,会先自动备份再替换。恢复中途失败时,原有数据不变。
+- 当前网关已有数据时,`restore.sh` 会拒绝执行。加上 `--replace` 后,会先自动备份再替换。恢复中途失败时,原有数据不变。
+- 不能用旧版本恢复新版本的备份。`deploy/prod` 按 `.env` 里 `MANAGER_VERSION` 的镜像判断,`deploy/dev` 按当前代码判断。
+- 两种部署方式的备份可以互相恢复,例如在测试服务器上用生产环境的备份试用新版本。`GATEWAY_MASTER_KEY` 要与备份时相同,`ACME_TERMS_AGREED` 保持 `false`,避免重复申请证书。

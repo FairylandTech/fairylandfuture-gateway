@@ -1,4 +1,4 @@
-# 证书测试用:叠加在 deploy/dev/docker-compose.yml 上。Pebble 是 Let's Encrypt 官方的测试证书机构。
+# 测试用:叠加在 deploy/dev 或 deploy/prod 的 docker-compose.yml 上。Pebble 是 Let's Encrypt 官方的测试证书机构。
 services:
   pebble:
     image: ghcr.io/letsencrypt/pebble:2.10.3
@@ -9,9 +9,10 @@ services:
       - ./pebble.json:/test/gateway-test.json:ro
     networks: [ control-net ]
 
-  # 与 deploy/dev 用不同的镜像名,测试时不覆盖它的镜像
+  # 与 deploy/dev 用不同的镜像名,测试时不覆盖它的镜像。镜像只在本机,deploy/prod 的脚本下载镜像时跳过它
   manager:
     image: gateway-manager:cert-test
+    pull_policy: never
 
   # 代替真正的管理前端,启用后才会启动
   admin-web:

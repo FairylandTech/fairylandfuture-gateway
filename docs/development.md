@@ -130,11 +130,12 @@ config        配置项和 Spring 配置,并创建领域层需要配置的对象
 |-----------------------------------------------------------------------------------|-----------------------------------------------------|
 | `deploy/local/`                                                                   | 本机开发:Kong、静态文件服务和 Postgres             |
 | `deploy/dev/`                                                                     | 测试服务器:容器和网络,安装、备份和恢复的脚本      |
-| `deploy/prod/`                                                                    | 没有源码的服务器用的启动脚本和配置                  |
+| `deploy/prod/`                                                                    | 没有源码的服务器用的配置,启动、备份和恢复的脚本    |
 | `scripts/`                                                                        | 检查部署结果的脚本                                  |
 | `scripts/lib/`                                                                    | 检查脚本共用的函数:调用 API、另起一套测试环境       |
 | `scripts/pebble/`                                                                 | 测试环境的配置:测试证书机构 Pebble 和代替管理前端的 nginx |
 | `.github/workflows/manager-image.yml`                                             | 构建和发布 manager 镜像                             |
+| `deploy/{dev,prod}/` 的 `lib.sh`、`backup.sh`、`restore.sh`                        | 备份和恢复,两份内容相同。两种部署方式的不同之处写在 `lib.sh` 末尾 |
 | `deploy/*/nginx/default.conf`                                                     | 静态文件服务的 nginx 配置,三份内容相同             |
 | `gateway-application/…/application/publish/ConfigPublisher.java`                  | 所有修改的入口:加锁、保存、下发、提交               |
 | `gateway-application/…/application/service/CertificateIssuer.java`                | 后台签发、续期和重试                                |
