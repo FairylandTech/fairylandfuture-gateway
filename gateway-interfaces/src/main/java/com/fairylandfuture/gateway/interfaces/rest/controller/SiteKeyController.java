@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
-import com.fairylandfuture.gateway.application.service.SiteKeyServiceApplication;
+import com.fairylandfuture.gateway.application.service.SiteKeyApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.CreatedSiteKeyResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.SiteKeyRequest;
@@ -23,7 +23,7 @@ import java.util.List;
 @Tag(name = "访问密钥", description = "调用方访问站点里 requireKey 为 true 的规则时使用。不能用来调用管理 API")
 class SiteKeyController {
 
-    private final SiteKeyServiceApplication service;
+    private final SiteKeyApplicationService service;
 
     @Operation(summary = "访问密钥列表")
     @GetMapping

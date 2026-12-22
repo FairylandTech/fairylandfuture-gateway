@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ApiKeyTest {
 
     private final GatewayFixture gateway = new GatewayFixture();
-    private final Logger serviceLogger = (Logger) LoggerFactory.getLogger(ApiKeyServiceApplication.class);
+    private final Logger serviceLogger = (Logger) LoggerFactory.getLogger(ApiKeyApplicationService.class);
     private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
 
     private CurrentUser alice;

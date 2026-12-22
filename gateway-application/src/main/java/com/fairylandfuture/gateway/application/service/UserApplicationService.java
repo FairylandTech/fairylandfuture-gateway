@@ -15,7 +15,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class UserServiceApplication {
+public class UserApplicationService {
 
     private final UserRepository users;
     private final AuditNotes audit;

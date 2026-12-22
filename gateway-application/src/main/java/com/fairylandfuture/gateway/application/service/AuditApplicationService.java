@@ -12,7 +12,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AuditServiceApplication {
+public class AuditApplicationService {
 
     private static final int MAX_PAGE_SIZE = 500;
 

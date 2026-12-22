@@ -7,22 +7,22 @@ import com.fairylandfuture.gateway.application.contract.result.user.UserResult;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
 import com.fairylandfuture.gateway.application.service.AdminHostInitializer;
-import com.fairylandfuture.gateway.application.service.ApiKeyServiceApplication;
-import com.fairylandfuture.gateway.application.service.AuditServiceApplication;
-import com.fairylandfuture.gateway.application.service.AuthenticationServiceApplication;
+import com.fairylandfuture.gateway.application.service.ApiKeyApplicationService;
+import com.fairylandfuture.gateway.application.service.AuditApplicationService;
+import com.fairylandfuture.gateway.application.service.AuthenticationApplicationService;
+import com.fairylandfuture.gateway.application.service.CertificateApplicationService;
 import com.fairylandfuture.gateway.application.service.CertificateIssuer;
-import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
-import com.fairylandfuture.gateway.application.service.OverviewServiceApplication;
-import com.fairylandfuture.gateway.application.service.PluginServiceApplication;
-import com.fairylandfuture.gateway.application.service.ReleaseServiceApplication;
-import com.fairylandfuture.gateway.application.service.SearchServiceApplication;
+import com.fairylandfuture.gateway.application.service.OverviewApplicationService;
+import com.fairylandfuture.gateway.application.service.PluginApplicationService;
+import com.fairylandfuture.gateway.application.service.ReleaseApplicationService;
+import com.fairylandfuture.gateway.application.service.SearchApplicationService;
 import com.fairylandfuture.gateway.application.service.ServiceInternals;
-import com.fairylandfuture.gateway.application.service.SiteHostServiceApplication;
-import com.fairylandfuture.gateway.application.service.SiteKeyServiceApplication;
-import com.fairylandfuture.gateway.application.service.SiteServiceApplication;
-import com.fairylandfuture.gateway.application.service.SystemServiceApplication;
-import com.fairylandfuture.gateway.application.service.UpstreamServiceApplication;
-import com.fairylandfuture.gateway.application.service.UserServiceApplication;
+import com.fairylandfuture.gateway.application.service.SiteApplicationService;
+import com.fairylandfuture.gateway.application.service.SiteHostApplicationService;
+import com.fairylandfuture.gateway.application.service.SiteKeyApplicationService;
+import com.fairylandfuture.gateway.application.service.SystemApplicationService;
+import com.fairylandfuture.gateway.application.service.UpstreamApplicationService;
+import com.fairylandfuture.gateway.application.service.UserApplicationService;
 import com.fairylandfuture.gateway.common.enums.UserRole;
 import com.fairylandfuture.gateway.domain.model.plugin.valueobject.RulePlugins;
 import com.fairylandfuture.gateway.domain.model.proxy.valueobject.ProxyConfiguration;
@@ -141,21 +141,21 @@ public final class GatewayFixture {
     public final PluginChangePolicy pluginChangePolicy;
 
     public final ConfigPublisher publisher;
-    public final UserServiceApplication userService;
-    public final ApiKeyServiceApplication apiKeyService;
-    public final AuthenticationServiceApplication authenticationService;
-    public final AuditServiceApplication auditService;
-    public final UpstreamServiceApplication upstreamService;
-    public final SiteServiceApplication siteService;
-    public final SiteHostServiceApplication siteHostService;
-    public final SiteKeyServiceApplication siteKeyService;
-    public final PluginServiceApplication pluginService;
-    public final CertificateServiceApplication certificateService;
+    public final UserApplicationService userService;
+    public final ApiKeyApplicationService apiKeyService;
+    public final AuthenticationApplicationService authenticationService;
+    public final AuditApplicationService auditService;
+    public final UpstreamApplicationService upstreamService;
+    public final SiteApplicationService siteService;
+    public final SiteHostApplicationService siteHostService;
+    public final SiteKeyApplicationService siteKeyService;
+    public final PluginApplicationService pluginService;
+    public final CertificateApplicationService certificateService;
     public final CertificateIssuer certificateIssuer;
-    public final ReleaseServiceApplication releaseService;
-    public final SearchServiceApplication searchService;
-    public final OverviewServiceApplication overviewService;
-    public final SystemServiceApplication systemService;
+    public final ReleaseApplicationService releaseService;
+    public final SearchApplicationService searchService;
+    public final OverviewApplicationService overviewService;
+    public final SystemApplicationService systemService;
     public final AdminHostInitializer adminHostInitializer;
 
     /**
@@ -217,25 +217,25 @@ public final class GatewayFixture {
 
         publisher = new ConfigPublisher(transaction, lock, constraints, upstreams, sites, siteKeys, certificates,
                 plugins, pluginResolver, adminHost, proxy);
-        userService = new UserServiceApplication(users, audit);
-        apiKeyService = new ApiKeyServiceApplication(apiKeys, audit);
-        authenticationService = new AuthenticationServiceApplication(apiKeys, users, builtInKey);
-        auditService = new AuditServiceApplication(auditLogs);
-        upstreamService = new UpstreamServiceApplication(upstreams, targetPolicy, publisher, audit);
-        siteService = new SiteServiceApplication(sites, upstreams, users, storage, publisher, adminHost, certificates,
+        userService = new UserApplicationService(users, audit);
+        apiKeyService = new ApiKeyApplicationService(apiKeys, audit);
+        authenticationService = new AuthenticationApplicationService(apiKeys, users, builtInKey);
+        auditService = new AuditApplicationService(auditLogs);
+        upstreamService = new UpstreamApplicationService(upstreams, targetPolicy, publisher, audit);
+        siteService = new SiteApplicationService(sites, upstreams, users, storage, publisher, adminHost, certificates,
                 plugins, ServiceInternals.pluginSettings(plugins), quota, certificateRetention, audit);
-        siteHostService = new SiteHostServiceApplication(sites, plugins, certificates, publisher, adminHost, quota,
+        siteHostService = new SiteHostApplicationService(sites, plugins, certificates, publisher, adminHost, quota,
                 certificateRetention, audit);
-        siteKeyService = new SiteKeyServiceApplication(siteKeys, sites, publisher, audit);
-        pluginService = new PluginServiceApplication(plugins, sites, publisher, pluginResolver, pluginChangePolicy,
+        siteKeyService = new SiteKeyApplicationService(siteKeys, sites, publisher, audit);
+        pluginService = new PluginApplicationService(plugins, sites, publisher, pluginResolver, pluginChangePolicy,
                 audit);
-        certificateService = new CertificateServiceApplication(certificates, challenges, adminHost, sites,
+        certificateService = new CertificateApplicationService(certificates, challenges, adminHost, sites,
                 certificateRetention);
         certificateIssuer = new CertificateIssuer(certificates, authority, publisher, adminHost, dnsPolicy, resolver);
-        releaseService = new ReleaseServiceApplication(transaction, releases, sites, storage, retentionPolicy, audit);
-        searchService = new SearchServiceApplication(sites, upstreams, users);
-        overviewService = new OverviewServiceApplication(sites, upstreams, certificates);
-        systemService = new SystemServiceApplication(publisher, certificateService, adminHost, authority);
+        releaseService = new ReleaseApplicationService(transaction, releases, sites, storage, retentionPolicy, audit);
+        searchService = new SearchApplicationService(sites, upstreams, users);
+        overviewService = new OverviewApplicationService(sites, upstreams, certificates);
+        systemService = new SystemApplicationService(publisher, certificateService, adminHost, authority);
         adminHostInitializer = new AdminHostInitializer(adminHost, sites, certificates);
     }
 
@@ -257,7 +257,7 @@ public final class GatewayFixture {
 
     /**
      * 按 Spring 启动时的顺序执行各个服务启动时的方法:CertificateIssuer 的 @PostConstruct、
-     * AdminHostInitializer(ApplicationRunner)、ReleaseServiceApplication.restoreAll(ApplicationReadyEvent)。
+     * AdminHostInitializer(ApplicationRunner)、ReleaseApplicationService.restoreAll(ApplicationReadyEvent)。
      * 管理域名被站点占用时 AdminHostInitializer 抛出异常,与真实的启动失败相同。
      */
     public GatewayFixture start() {

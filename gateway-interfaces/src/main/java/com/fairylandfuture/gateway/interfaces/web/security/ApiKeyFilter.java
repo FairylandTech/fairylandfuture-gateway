@@ -2,8 +2,8 @@ package com.fairylandfuture.gateway.interfaces.web.security;
 
 import com.fairylandfuture.gateway.application.contract.command.AuditCommand;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.AuditServiceApplication;
-import com.fairylandfuture.gateway.application.service.AuthenticationServiceApplication;
+import com.fairylandfuture.gateway.application.service.AuditApplicationService;
+import com.fairylandfuture.gateway.application.service.AuthenticationApplicationService;
 import com.fairylandfuture.gateway.common.enums.ErrorCode;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;
@@ -45,8 +45,8 @@ class ApiKeyFilter extends OncePerRequestFilter {
             "/healthz|/\\.well-known/acme-challenge/[A-Za-z0-9_-]+"
                     + "|/ui/docs|/ui/api-docs(?:/swagger-config)?|/ui/swagger-ui/[a-z][a-z0-9.-]*");
 
-    private final AuthenticationServiceApplication authentication;
-    private final AuditServiceApplication audit;
+    private final AuthenticationApplicationService authentication;
+    private final AuditApplicationService audit;
     private final KongForwarding forwarding;
     private final JsonMapper json;
 

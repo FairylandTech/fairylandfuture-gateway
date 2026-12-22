@@ -285,7 +285,7 @@ Kong 按匹配的作用域选择同名插件配置,不会把多层配置逐字�
 - 全局配置和强制策略只允许管理员管理。`AccessInterceptor` 默认拒绝,`global/plugins` 不加入 `allowed()` 即可。
   目录和表单定义 `/plugins`、`/plugins/{name}/schema` 要加入 `allowed()`,否则普通用户得到 `403`。
 - `AccessInterceptor` 对 `sites/{siteId}/` 下的全部接口只检查站点所有者,没有按插件或字段区分的权限。
-  `PluginServiceApplication` 在变更锁内检查插件定义声明的权限,同时再次核对站点所有者和规则归属。初始插件、旧接口和后续模板应用复用同一检查。查询和预览在只读快照中检查访问权限。
+  `PluginApplicationService` 在变更锁内检查插件定义声明的权限,同时再次核对站点所有者和规则归属。初始插件、旧接口和后续模板应用复用同一检查。查询和预览在只读快照中检查访问权限。
 - 普通用户查询 `effective` 和预览时,全局黑名单只返回条数、来源和强制状态。可见的 `deny` 单独对站点和规则名单去重,预览前后均按此规则处理。其他全局插件的配置(如限流次数)照常返回。
 - 他人站点和不存在的站点均返回 `404 SITE_NOT_FOUND`,规则不存在或不属于该站点返回 `404 NOT_FOUND`。权限不足返回 `403 FORBIDDEN`。
 - 修改规则类型与本层插件冲突时返回 `409 CONFLICT`。参数、层级或组合不合法返回 `422 VALIDATION_FAILED`。`details` 标明插件和字段,不回显敏感值。
@@ -319,7 +319,7 @@ flowchart TD
 | 位置 | 变更 |
 |---|---|
 | `interfaces/rest` | `PluginController`、请求和响应对象、Swagger 说明,通过应用层契约调用 |
-| `application/service` | `PluginServiceApplication` 编排权限、预览、保存和审计 |
+| `application/service` | `PluginApplicationService` 编排权限、预览、保存和审计 |
 | `application/publish` | `ConfigPublisher.snapshot()` 批量加载插件配置,避免逐规则查询 |
 | `domain/model/plugin`、`domain/service` | 插件定义、配置值对象和 `PluginResolver`,只依赖 JDK 和 `common` 包,不依赖 Kong、JSON 库或数据库 |
 | `domain/model/proxy` | `ProxyConfiguration` 携带按规则 ID 索引的生效结果,供发布、状态检查和校准共用 |

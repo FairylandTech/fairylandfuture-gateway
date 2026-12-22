@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
-import com.fairylandfuture.gateway.application.service.SystemServiceApplication;
+import com.fairylandfuture.gateway.application.service.SystemApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.system.SystemStatusResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "系统", description = "运行状态和操作日志")
 class SystemController {
 
-    private final SystemServiceApplication service;
+    private final SystemApplicationService service;
 
     @GetMapping("/healthz")
     String health() {

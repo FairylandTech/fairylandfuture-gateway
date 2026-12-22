@@ -13,10 +13,10 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class SystemServiceApplication {
+public class SystemApplicationService {
 
     private final ConfigPublisher publisher;
-    private final CertificateServiceApplication certificates;
+    private final CertificateApplicationService certificates;
     private final AdminHost adminDomain;
     private final CertificateAuthority authority;
 

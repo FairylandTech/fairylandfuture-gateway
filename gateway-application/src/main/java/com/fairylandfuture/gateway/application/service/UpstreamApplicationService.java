@@ -17,7 +17,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class UpstreamServiceApplication {
+public class UpstreamApplicationService {
 
     private final UpstreamRepository upstreams;
     private final TargetPolicy policy;

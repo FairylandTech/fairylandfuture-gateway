@@ -48,7 +48,7 @@ import static java.util.stream.Collectors.toSet;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class SiteServiceApplication {
+public class SiteApplicationService {
 
     private final SiteRepository sites;
     private final UpstreamRepository upstreams;

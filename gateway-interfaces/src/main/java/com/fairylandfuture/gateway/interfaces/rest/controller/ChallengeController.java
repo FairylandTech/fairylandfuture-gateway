@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
-import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
+import com.fairylandfuture.gateway.application.service.CertificateApplicationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 class ChallengeController {
 
-    private final CertificateServiceApplication service;
+    private final CertificateApplicationService service;
 
     @GetMapping("/.well-known/acme-challenge/{token}")
     ResponseEntity<String> answer(@PathVariable String token) {

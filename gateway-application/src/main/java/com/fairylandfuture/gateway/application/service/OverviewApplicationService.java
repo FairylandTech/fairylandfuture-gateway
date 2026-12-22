@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class OverviewServiceApplication {
+public class OverviewApplicationService {
 
     private final SiteRepository sites;
     private final UpstreamRepository upstreams;

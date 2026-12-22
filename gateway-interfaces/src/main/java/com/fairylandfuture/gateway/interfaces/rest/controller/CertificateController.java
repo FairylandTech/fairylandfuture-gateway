@@ -2,7 +2,7 @@ package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.command.CertificateQuery;
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
+import com.fairylandfuture.gateway.application.service.CertificateApplicationService;
 import com.fairylandfuture.gateway.common.enums.CertificateState;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.certificate.CertificateResponse;
@@ -27,7 +27,7 @@ import java.util.List;
 @Tag(name = "证书", description = "每个域名一张证书,自动签发和续期")
 class CertificateController {
 
-    private final CertificateServiceApplication service;
+    private final CertificateApplicationService service;
 
     /**
      * 普通用户也可以访问,只返回他自己站点的。按所有者过滤在应用层完成。

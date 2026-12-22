@@ -33,7 +33,7 @@ import java.util.Set;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class SiteHostServiceApplication {
+public class SiteHostApplicationService {
 
     private final SiteRepository sites;
     private final PluginRepository plugins;
@@ -59,7 +59,7 @@ public class SiteHostServiceApplication {
     public List<DomainBindResult> add(long siteId, List<String> inputs) {
         List<Candidate> candidates = inputs.stream().map(Candidate::new).toList();
         List<DomainBindResult> results = publisher.change(
-                () -> bind(find(siteId), candidates), SiteHostServiceApplication::hasAdded);
+                () -> bind(find(siteId), candidates), SiteHostApplicationService::hasAdded);
         log.info("站点 {} 添加域名:提交 {} 个,新增 {} 个", siteId, results.size(),
                 results.stream().filter(result -> result.getStatus() == DomainBindStatus.ADDED).count());
         return results;

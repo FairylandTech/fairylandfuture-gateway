@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.ApiKeyServiceApplication;
+import com.fairylandfuture.gateway.application.service.ApiKeyApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.user.ApiKeyRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.user.ApiKeyResponse;
@@ -25,7 +25,7 @@ import java.util.List;
 @Tag(name = "API Key", description = "调用管理 API 用的密钥")
 class ApiKeyController {
 
-    private final ApiKeyServiceApplication service;
+    private final ApiKeyApplicationService service;
 
     @Operation(summary = "当前用户")
     @GetMapping("/api/v1/me")

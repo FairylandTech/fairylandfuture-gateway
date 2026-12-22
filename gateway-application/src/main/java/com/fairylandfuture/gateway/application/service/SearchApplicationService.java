@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class SearchServiceApplication {
+public class SearchApplicationService {
 
     /**
      * 每个类别最多返回的数量。

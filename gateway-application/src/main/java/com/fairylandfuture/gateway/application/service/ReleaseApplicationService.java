@@ -33,7 +33,7 @@ import java.util.function.IntSupplier;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ReleaseServiceApplication {
+public class ReleaseApplicationService {
 
     private final TransactionTemplate transaction;
     private final ReleaseRepository releases;

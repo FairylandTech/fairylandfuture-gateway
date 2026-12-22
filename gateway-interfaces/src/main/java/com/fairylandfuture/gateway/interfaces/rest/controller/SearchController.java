@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.SearchServiceApplication;
+import com.fairylandfuture.gateway.application.service.SearchApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.search.SearchResponse;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "搜索", description = "按关键字同时搜索站点、后端和用户")
 class SearchController {
 
-    private final SearchServiceApplication service;
+    private final SearchApplicationService service;
 
     @Operation(summary = "全局搜索", description = """
             不区分大小写,按包含匹配,关键字里的 % 和 _ 按字面匹配。国际化域名按 punycode 匹配。

@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway;
 
-import com.fairylandfuture.gateway.application.service.AuthenticationServiceApplication;
+import com.fairylandfuture.gateway.application.service.AuthenticationApplicationService;
 import com.fairylandfuture.gateway.interfaces.web.trace.TraceFilter;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,7 @@ class ErrorResponseTest extends IntegrationTest {
     @LocalServerPort
     private int port;
     @MockitoBean
-    private AuthenticationServiceApplication authentication;
+    private AuthenticationApplicationService authentication;
 
     @Test
     void filterErrorsUseTheSameFormat() throws Exception {

@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.OverviewServiceApplication;
+import com.fairylandfuture.gateway.application.service.OverviewApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.overview.OverviewResponse;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;
@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "总览", description = "站点、域名、后端和证书的数量")
 class OverviewController {
 
-    private final OverviewServiceApplication service;
+    private final OverviewApplicationService service;
 
     @Operation(summary = "总览", description = """
             站点、域名、后端的数量,以及证书按状态的数量。管理员得到整个网关的,普通用户得到自己站点的。

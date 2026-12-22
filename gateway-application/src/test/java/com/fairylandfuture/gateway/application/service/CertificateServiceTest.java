@@ -42,7 +42,7 @@ class CertificateServiceTest {
     private static final String C = "c.example.com";
 
     private final GatewayFixture gateway = new GatewayFixture();
-    private final CertificateServiceApplication service = gateway.certificateService;
+    private final CertificateApplicationService service = gateway.certificateService;
     private final CertificateIssuer issuer = gateway.certificateIssuer;
 
     private static Instant in(Duration duration) {
@@ -268,7 +268,7 @@ class CertificateServiceTest {
     @Test
     void searchNormalizesTheConditions() {
         CertificateRepository repository = mock(CertificateRepository.class);
-        CertificateServiceApplication searching = new CertificateServiceApplication(repository, gateway.challenges,
+        CertificateApplicationService searching = new CertificateApplicationService(repository, gateway.challenges,
                 gateway.adminHost, gateway.sites, gateway.certificateRetention);
         CurrentUser alice = gateway.createUser("alice");
 
@@ -304,7 +304,7 @@ class CertificateServiceTest {
                 .withMessageContaining("没有设置管理域名");
 
         GatewayFixture configured = gateway.restart(settings -> settings.adminDomain(admin));
-        CertificateServiceApplication withAdminDomain = configured.certificateService;
+        CertificateApplicationService withAdminDomain = configured.certificateService;
         assertThat(withAdminDomain.findAdminDomainStatus()).as("还没有开始申请").isEmpty();
         assertRejected(withAdminDomain::retryAdminDomain, Type.CONFLICT, ErrorCode.NO_FAILED_CERTIFICATE);
 

@@ -1,8 +1,8 @@
 package com.fairylandfuture.gateway.interfaces.job;
 
 import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
+import com.fairylandfuture.gateway.application.service.CertificateApplicationService;
 import com.fairylandfuture.gateway.application.service.CertificateIssuer;
-import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
 import com.fairylandfuture.gateway.common.trace.Trace;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +21,7 @@ class ScheduledJobs {
 
     private final ConfigPublisher publisher;
     private final CertificateIssuer issuer;
-    private final CertificateServiceApplication certificates;
+    private final CertificateApplicationService certificates;
 
     @Scheduled(initialDelayString = "${gateway.reconcile-initial-delay}", fixedDelayString = "${gateway.reconcile-interval}")
     void reconcile() {

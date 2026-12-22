@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
-import com.fairylandfuture.gateway.application.service.UpstreamServiceApplication;
+import com.fairylandfuture.gateway.application.service.UpstreamApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.upstream.UpstreamRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.upstream.UpstreamResponse;
@@ -19,7 +19,7 @@ import java.util.List;
 @Tag(name = "后端", description = "站点的 PROXY 规则把请求转发到这里")
 class UpstreamController {
 
-    private final UpstreamServiceApplication service;
+    private final UpstreamApplicationService service;
 
     @Operation(summary = "后端列表")
     @GetMapping

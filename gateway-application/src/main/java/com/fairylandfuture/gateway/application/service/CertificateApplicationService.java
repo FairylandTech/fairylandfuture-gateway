@@ -33,7 +33,7 @@ import java.util.Optional;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class CertificateServiceApplication {
+public class CertificateApplicationService {
 
     private static final int MAX_PAGE_SIZE = 500;
 

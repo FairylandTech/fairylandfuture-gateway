@@ -18,7 +18,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ApiKeyServiceApplication {
+public class ApiKeyApplicationService {
 
     private final ApiKeyRepository keys;
     private final AuditNotes audit;

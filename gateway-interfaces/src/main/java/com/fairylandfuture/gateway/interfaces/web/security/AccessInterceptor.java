@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.web.security;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.SiteServiceApplication;
+import com.fairylandfuture.gateway.application.service.SiteApplicationService;
 import com.fairylandfuture.gateway.common.exception.DomainException;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,7 +26,7 @@ class AccessInterceptor implements HandlerInterceptor, WebMvcConfigurer {
     private static final String API = "/api/v1/";
     private static final String SITE = API + "sites/{siteId}";
 
-    private final SiteServiceApplication sites;
+    private final SiteApplicationService sites;
 
     static boolean allowed(String method, String pattern) {
         return switch (pattern) {

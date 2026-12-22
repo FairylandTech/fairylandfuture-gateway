@@ -17,7 +17,7 @@ import java.util.Optional;
  */
 @Service
 @RequiredArgsConstructor
-public class AuthenticationServiceApplication {
+public class AuthenticationApplicationService {
 
     private final ApiKeyRepository keys;
     private final UserRepository users;

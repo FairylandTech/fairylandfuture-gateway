@@ -2,21 +2,21 @@ package com.fairylandfuture.gateway.interfaces;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
-import com.fairylandfuture.gateway.application.service.ApiKeyServiceApplication;
-import com.fairylandfuture.gateway.application.service.AuditServiceApplication;
-import com.fairylandfuture.gateway.application.service.AuthenticationServiceApplication;
+import com.fairylandfuture.gateway.application.service.ApiKeyApplicationService;
+import com.fairylandfuture.gateway.application.service.AuditApplicationService;
+import com.fairylandfuture.gateway.application.service.AuthenticationApplicationService;
+import com.fairylandfuture.gateway.application.service.CertificateApplicationService;
 import com.fairylandfuture.gateway.application.service.CertificateIssuer;
-import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
-import com.fairylandfuture.gateway.application.service.OverviewServiceApplication;
-import com.fairylandfuture.gateway.application.service.PluginServiceApplication;
-import com.fairylandfuture.gateway.application.service.ReleaseServiceApplication;
-import com.fairylandfuture.gateway.application.service.SearchServiceApplication;
-import com.fairylandfuture.gateway.application.service.SiteHostServiceApplication;
-import com.fairylandfuture.gateway.application.service.SiteKeyServiceApplication;
-import com.fairylandfuture.gateway.application.service.SiteServiceApplication;
-import com.fairylandfuture.gateway.application.service.SystemServiceApplication;
-import com.fairylandfuture.gateway.application.service.UpstreamServiceApplication;
-import com.fairylandfuture.gateway.application.service.UserServiceApplication;
+import com.fairylandfuture.gateway.application.service.OverviewApplicationService;
+import com.fairylandfuture.gateway.application.service.PluginApplicationService;
+import com.fairylandfuture.gateway.application.service.ReleaseApplicationService;
+import com.fairylandfuture.gateway.application.service.SearchApplicationService;
+import com.fairylandfuture.gateway.application.service.SiteApplicationService;
+import com.fairylandfuture.gateway.application.service.SiteHostApplicationService;
+import com.fairylandfuture.gateway.application.service.SiteKeyApplicationService;
+import com.fairylandfuture.gateway.application.service.SystemApplicationService;
+import com.fairylandfuture.gateway.application.service.UpstreamApplicationService;
+import com.fairylandfuture.gateway.application.service.UserApplicationService;
 import com.fairylandfuture.gateway.common.enums.UserRole;
 import com.jayway.jsonpath.JsonPath;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -128,33 +128,33 @@ public abstract class WebLayerTest {
     protected MockMvcTester mvc;
 
     @MockitoBean
-    protected AuthenticationServiceApplication authentication;
+    protected AuthenticationApplicationService authentication;
     @MockitoBean
-    protected AuditServiceApplication audit;
+    protected AuditApplicationService audit;
     @MockitoBean
-    protected SiteServiceApplication sites;
+    protected SiteApplicationService sites;
     @MockitoBean
-    protected SiteHostServiceApplication siteHosts;
+    protected SiteHostApplicationService siteHosts;
     @MockitoBean
-    protected SiteKeyServiceApplication siteKeys;
+    protected SiteKeyApplicationService siteKeys;
     @MockitoBean
-    protected ReleaseServiceApplication releases;
+    protected ReleaseApplicationService releases;
     @MockitoBean
-    protected CertificateServiceApplication certificates;
+    protected CertificateApplicationService certificates;
     @MockitoBean
-    protected PluginServiceApplication plugins;
+    protected PluginApplicationService plugins;
     @MockitoBean
-    protected UpstreamServiceApplication upstreams;
+    protected UpstreamApplicationService upstreams;
     @MockitoBean
-    protected UserServiceApplication users;
+    protected UserApplicationService users;
     @MockitoBean
-    protected ApiKeyServiceApplication apiKeys;
+    protected ApiKeyApplicationService apiKeys;
     @MockitoBean
-    protected OverviewServiceApplication overview;
+    protected OverviewApplicationService overview;
     @MockitoBean
-    protected SearchServiceApplication search;
+    protected SearchApplicationService search;
     @MockitoBean
-    protected SystemServiceApplication system;
+    protected SystemApplicationService system;
     /**
      * 这两个只有定时任务使用。
      */

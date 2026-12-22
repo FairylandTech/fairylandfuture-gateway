@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.SiteHostServiceApplication;
+import com.fairylandfuture.gateway.application.service.SiteHostApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.AddDomainsRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.DomainBindResponse;
@@ -26,7 +26,7 @@ import java.util.List;
 @Tag(name = "站点域名", description = "单独增加、移除和移动域名,不影响站点的其他设置。可以并发调用和重试")
 class SiteHostController {
 
-    private final SiteHostServiceApplication service;
+    private final SiteHostApplicationService service;
 
     @Operation(summary = "增加域名", description = """
             逐个返回结果,顺序与请求相同。一个域名不能使用时,不影响其他域名,状态码仍是 200。

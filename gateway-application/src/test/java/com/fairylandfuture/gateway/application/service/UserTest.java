@@ -116,7 +116,7 @@ class UserTest {
     void onlyOneConcurrentRequestCreatesTheUser() throws Exception {
         int requests = 8;
         CyclicBarrier allLookedUp = new CyclicBarrier(requests);
-        UserServiceApplication service = new UserServiceApplication(
+        UserApplicationService service = new UserApplicationService(
                 afterEachLookup(gateway.users, () -> allLookedUp.await(10, TimeUnit.SECONDS)), gateway.audit);
         List<Callable<String>> tasks = IntStream.range(0, requests).<Callable<String>>mapToObj(i -> () -> {
             try {

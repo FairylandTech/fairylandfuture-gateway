@@ -1,6 +1,6 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
-import com.fairylandfuture.gateway.application.service.AuditServiceApplication;
+import com.fairylandfuture.gateway.application.service.AuditApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.audit.AuditLogResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,7 +22,7 @@ import java.util.List;
 @Tag(name = "系统")
 class AuditLogController {
 
-    private final AuditServiceApplication service;
+    private final AuditApplicationService service;
 
     /**
      * 新的在前。翻页时把上一页最后一条的 id 传给 before。

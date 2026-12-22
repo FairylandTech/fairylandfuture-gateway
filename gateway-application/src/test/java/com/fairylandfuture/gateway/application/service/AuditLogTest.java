@@ -79,7 +79,7 @@ class AuditLogTest {
     @Test
     void failureToRecordIsLoggedNotThrown() {
         DataAccessResourceFailureException failure = new DataAccessResourceFailureException("连接已断开");
-        AuditServiceApplication service = new AuditServiceApplication(new AuditLogRepository() {
+        AuditApplicationService service = new AuditApplicationService(new AuditLogRepository() {
 
             @Override
             public void add(AuditLogDomain log) {
@@ -91,7 +91,7 @@ class AuditLogTest {
                 return List.of();
             }
         });
-        Logger logger = (Logger) LoggerFactory.getLogger(AuditServiceApplication.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(AuditApplicationService.class);
         ListAppender<ILoggingEvent> logged = new ListAppender<>();
         logged.start();
         logger.addAppender(logged);

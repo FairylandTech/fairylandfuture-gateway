@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.result.release.PublishedRelease;
-import com.fairylandfuture.gateway.application.service.ReleaseServiceApplication;
+import com.fairylandfuture.gateway.application.service.ReleaseApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.release.ReleaseResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,7 +25,7 @@ import java.util.List;
 @Tag(name = "发布版本", description = "STATIC 规则使用的静态文件")
 class ReleaseController {
 
-    private final ReleaseServiceApplication service;
+    private final ReleaseApplicationService service;
 
     @Operation(summary = "版本列表")
     @GetMapping

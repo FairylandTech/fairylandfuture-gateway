@@ -21,7 +21,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class SiteKeyServiceApplication {
+public class SiteKeyApplicationService {
 
     private final SiteKeyRepository keys;
     private final SiteRepository sites;

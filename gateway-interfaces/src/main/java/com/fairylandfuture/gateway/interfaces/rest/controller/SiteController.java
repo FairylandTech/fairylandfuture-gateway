@@ -1,7 +1,7 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.SiteServiceApplication;
+import com.fairylandfuture.gateway.application.service.SiteApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.SiteRequest;
 import com.fairylandfuture.gateway.interfaces.rest.payload.site.SiteResponse;
@@ -22,7 +22,7 @@ import java.util.List;
 @Tag(name = "站点", description = "绑定域名和转发规则。普通用户只能管理自己的站点")
 class SiteController {
 
-    private final SiteServiceApplication service;
+    private final SiteApplicationService service;
 
     @Operation(summary = "站点列表", description = """
             管理员看到全部站点,普通用户只看到自己的。

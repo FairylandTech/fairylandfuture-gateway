@@ -1,8 +1,8 @@
 package com.fairylandfuture.gateway.interfaces.job;
 
 import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
+import com.fairylandfuture.gateway.application.service.CertificateApplicationService;
 import com.fairylandfuture.gateway.application.service.CertificateIssuer;
-import com.fairylandfuture.gateway.application.service.CertificateServiceApplication;
 import com.fairylandfuture.gateway.common.trace.Trace;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +23,7 @@ class ScheduledJobsTest {
 
     private final ConfigPublisher publisher = mock(ConfigPublisher.class);
     private final CertificateIssuer issuer = mock(CertificateIssuer.class);
-    private final CertificateServiceApplication certificates = mock(CertificateServiceApplication.class);
+    private final CertificateApplicationService certificates = mock(CertificateApplicationService.class);
     private final ScheduledJobs jobs = new ScheduledJobs(publisher, issuer, certificates);
 
     @Test

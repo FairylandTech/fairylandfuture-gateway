@@ -2,7 +2,7 @@ package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.contract.shared.PluginLocation;
-import com.fairylandfuture.gateway.application.service.PluginServiceApplication;
+import com.fairylandfuture.gateway.application.service.PluginApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.EffectivePluginsResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.PluginConfigResponse;
@@ -28,7 +28,7 @@ import java.util.List;
         + "全局只作用于业务站点,不影响管理 API 和证书验证")
 class SitePluginController {
 
-    private final PluginServiceApplication service;
+    private final PluginApplicationService service;
 
     @Operation(summary = "站点的插件设置", description = "只有站点这一层的显式设置,继承的不列出。")
     @GetMapping("/plugins")

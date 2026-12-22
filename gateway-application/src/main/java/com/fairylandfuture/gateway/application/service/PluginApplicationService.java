@@ -51,7 +51,7 @@ import static java.util.stream.Collectors.toMap;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class PluginServiceApplication {
+public class PluginApplicationService {
 
     private final PluginRepository plugins;
     private final SiteRepository sites;

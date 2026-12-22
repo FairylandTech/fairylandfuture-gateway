@@ -2,7 +2,7 @@ package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
 import com.fairylandfuture.gateway.application.contract.shared.PluginLocation;
-import com.fairylandfuture.gateway.application.service.PluginServiceApplication;
+import com.fairylandfuture.gateway.application.service.PluginApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.PluginConfigResponse;
 import com.fairylandfuture.gateway.interfaces.rest.payload.plugin.PluginDefinitionResponse;
@@ -28,7 +28,7 @@ import java.util.List;
         + "全局只作用于业务站点,不影响管理 API 和证书验证")
 class PluginController {
 
-    private final PluginServiceApplication service;
+    private final PluginApplicationService service;
 
     @Operation(summary = "插件列表", description = "当前用户可以使用的插件。scopes 只包括当前用户可以设置的层级。")
     @GetMapping("/plugins")

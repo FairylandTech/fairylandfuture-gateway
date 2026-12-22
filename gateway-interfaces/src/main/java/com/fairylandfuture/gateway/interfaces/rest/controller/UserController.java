@@ -1,8 +1,8 @@
 package com.fairylandfuture.gateway.interfaces.rest.controller;
 
 import com.fairylandfuture.gateway.application.contract.shared.CurrentUser;
-import com.fairylandfuture.gateway.application.service.ApiKeyServiceApplication;
-import com.fairylandfuture.gateway.application.service.UserServiceApplication;
+import com.fairylandfuture.gateway.application.service.ApiKeyApplicationService;
+import com.fairylandfuture.gateway.application.service.UserApplicationService;
 import com.fairylandfuture.gateway.interfaces.rest.payload.Response;
 import com.fairylandfuture.gateway.interfaces.rest.payload.user.*;
 import com.fairylandfuture.gateway.interfaces.web.shared.CallerAttribute;
@@ -24,8 +24,8 @@ import java.util.List;
 @Tag(name = "用户", description = "用户和他们的 API Key")
 class UserController {
 
-    private final UserServiceApplication users;
-    private final ApiKeyServiceApplication keys;
+    private final UserApplicationService users;
+    private final ApiKeyApplicationService keys;
 
     @Operation(summary = "用户列表")
     @GetMapping
