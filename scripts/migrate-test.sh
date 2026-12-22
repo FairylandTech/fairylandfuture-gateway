@@ -3,7 +3,7 @@
 # 不需要域名和公网,不影响正在运行的网关,结束后自动删除。不要和 cert-test.sh 同时运行。
 set -uo pipefail
 cd "$(dirname "$0")/.." # 项目根目录
-. ./scripts/cert-test/sandbox.sh
+. ./scripts/lib/sandbox.sh
 ROOT=$PWD
 OLD=.migrate-test/old
 NEW=.migrate-test/new
@@ -25,7 +25,7 @@ sandbox_create "$OLD"
 sandbox_env "$OLD"
 cd "$OLD/deploy/dev" || exit 1
 if ! ./install.sh > install.log 2>&1; then tail -60 install.log; exit 1; fi
-. "$ROOT/scripts/lib-test.sh"
+. "$ROOT/scripts/lib/api.sh"
 start_backend || exit 1
 
 api POST /upstreams "{\"name\":\"web\",\"targets\":[\"$BACKEND:80\"]}" >/dev/null

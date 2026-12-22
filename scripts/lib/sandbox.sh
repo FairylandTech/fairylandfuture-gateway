@@ -12,7 +12,7 @@ sandbox_create() { # sandbox_create <目录>,复制运行所需的文件。部�
   # 不复制本机安装的 .env、data 和 backups
   cp deploy/dev/*.sh deploy/dev/docker-compose.yml deploy/dev/.env.example "$1/deploy/dev/"
   cp -R deploy/dev/nginx "$1/deploy/dev/"
-  cp scripts/cert-test/docker-compose.pebble.yml scripts/cert-test/pebble.json scripts/cert-test/admin-web.conf \
+  cp scripts/pebble/docker-compose.pebble.yml scripts/pebble/pebble.json scripts/pebble/admin-web.conf \
     "$1/deploy/dev/"
   local module
   for module in gateway-*; do # 全部 Maven 模块,不复制构建结果

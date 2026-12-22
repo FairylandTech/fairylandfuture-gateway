@@ -99,7 +99,7 @@ Kong 按匹配的作用域选择同名插件配置,不会把多层配置逐字�
 插件定义写在代码里,随 manager 版本发布,不存数据库。每个定义声明业务名称、展示名称、默认值、可用层级、适用规则类型和权限,
 并对应一个配置值对象,由它校验字段和取值,如 `RateLimit` 和 `IpRestrictionConfig`。`/plugins/{name}/schema` 返回的表单定义也由代码生成。
 
-Kong 适配器为每个插件写一个渲染器,把值对象转换成 Kong 的配置。JSONB 不保留对象字段的顺序,
+`KongConfigRenderer` 为每个插件单独写转换代码,把值对象转换成 Kong 的配置。JSONB 不保留对象字段的顺序,
 读回的数字也可能从 `50` 变成 `50.0`,原样输出会改变 YAML 的 MD5 而重复下发,甚至被 Kong 拒绝。插件多到值得通用化时再考虑。
 新增插件不需要给 `sites` 或 `site_rules` 增加业务列。
 
@@ -324,7 +324,7 @@ flowchart TD
 | `domain/model/plugin`、`domain/service` | 插件定义、配置值对象和 `PluginResolver`,只依赖 JDK 和 `common` 包,不依赖 Kong、JSON 库或数据库 |
 | `domain/model/proxy` | `ProxyConfiguration` 携带按规则 ID 索引的生效结果,供发布、状态检查和校准共用 |
 | `infrastructure/persistence` | 数据对象、Mapper、仓储实现、JSONB 与领域值对象转换、规则增量更新、约束变更和迁移标记 |
-| `infrastructure/port/kong` | `KongPluginRegistry` 按插件名选择渲染器,`KongConfigRenderer` 组装 Service、Route 和 Consumer |
+| `infrastructure/port/kong` | `KongConfigRenderer` 把每种插件的值对象转换成 Kong 的配置,并组装 Service、Route 和 Consumer |
 
 以 `(层级,目标编号,插件名)` 建立内存索引,每条规则只解析一次,不随域名数重复计算。提交完全相同的本层记录时复用 `ConfigPublisher.change` 的变更判断跳过下发。
 即使当前生效值相同,从继承改为显式覆盖仍是需要保存的变更。

@@ -22,7 +22,7 @@
 ./deploy/local/start.sh
 ```
 
-- 项目根目录没有 `.env` 时,会生成一份供 manager 使用,包括随机的管理员密钥和主密钥。已有时不修改,要让 `KONG_CONFIG_FILE` 和 `SITES_DIR` 指向 `deploy/local/data`,内容见[开发](../README.md#开发)。
+- 项目根目录没有 `.env` 时,会生成一份供 manager 使用,包括随机的管理员密钥和主密钥。已有时不修改,要让 `KONG_CONFIG_FILE` 和 `SITES_DIR` 指向 `deploy/local/data`,内容见[开发说明](development.md#在本机运行)。
 - 在 IDE 里运行 `gateway-bootstrap` 模块的 `GatewayApplication`,工作目录设为项目根目录。API 是 `http://127.0.0.1:8080/api/v1`。
 - 网站的端口是 8000 和 8443,Kong 的管理接口是 8001,Postgres 是 5432,都只监听 127.0.0.1。端口被占用时,把 `deploy/local/.env.example` 复制为 `deploy/local/.env` 再修改。
 - Kong 把证书验证和管理域名的请求转给本机的 8080 端口。后端可以登记为 `host.docker.internal:端口`,或者让后端容器加入 `fairylandfuture-gateway-local-net` 网络后用容器名登记。

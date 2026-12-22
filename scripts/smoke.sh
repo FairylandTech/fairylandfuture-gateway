@@ -7,7 +7,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd) # 项目根目录
 DIR=${1:-$ROOT/deploy/dev}
 cd "$DIR" 2>/dev/null || { echo "找不到目录 $DIR" >&2; exit 1; }
 [[ -f .env ]] || { echo "$DIR 里没有 .env,请先运行 ./deploy/dev/install.sh" >&2; exit 1; }
-. "$ROOT/scripts/lib-test.sh"
+. "$ROOT/scripts/lib/api.sh"
 
 DOMAIN=smoke-test.example
 BACKEND=gateway-smoke-backend
