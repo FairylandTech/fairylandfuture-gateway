@@ -3,6 +3,7 @@ package com.fairylandfuture.gateway;
 import com.fairylandfuture.gateway.application.publish.ConfigPublisher;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,8 +23,10 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 完整的应用,加上真实的 Postgres、模拟的 Kong 和证书机构。所有子类共用一个实例。
+ * 完整的应用,加上真实的 Postgres 和模拟的 Kong。所有子类共用一个实例。
+ * 只放要整个应用才能验证的测试,各层自己的行为在各自的模块里测试。这里不签发证书。
  */
+@Tag("integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class IntegrationTest {
@@ -31,7 +34,6 @@ public abstract class IntegrationTest {
     protected static final String KEY = "test-admin-key-0123456789-0123456789";
     protected static final Path configDir;
     protected static final FakeKong kong;
-    protected static final FakeAcme acme;
     private static final EmbeddedPostgres postgres;
 
     static {
@@ -39,7 +41,6 @@ public abstract class IntegrationTest {
             configDir = Files.createTempDirectory("gateway-test");
             postgres = EmbeddedPostgres.start();
             kong = new FakeKong();
-            acme = new FakeAcme();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -66,7 +67,8 @@ public abstract class IntegrationTest {
         registry.add("gateway.release.max-extracted", () -> "2MB");
         registry.add("gateway.release.max-files", () -> "10");
         registry.add("gateway.release.keep", () -> "3");
-        registry.add("gateway.acme.directory", acme::directory);
+        // 没有证书机构:签发由定时任务触发,这里不会运行
+        registry.add("gateway.acme.directory", () -> "http://127.0.0.1:1/directory");
         registry.add("gateway.acme.terms-agreed", () -> "true");
         // 测试里手动触发定时任务
         registry.add("gateway.reconcile-initial-delay", () -> "1h");
@@ -98,12 +100,6 @@ public abstract class IntegrationTest {
         jdbc.sql("delete from users where id > 1").update();
         jdbc.sql("truncate audit_logs, api_keys restart identity").update();
         kong.reset();
-        acme.reset();
-        // 像证书机构一样访问验证地址,不带密钥
-        acme.visitor = path -> {
-            MvcTestResult result = mvc.get().uri(path).exchange();
-            return result.getResponse().getStatus() + " " + result.getResponse().getContentAsString();
-        };
         Files.deleteIfExists(kongYml());
     }
 

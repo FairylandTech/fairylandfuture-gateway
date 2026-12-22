@@ -8,7 +8,7 @@
 
 - [x] 修复
 
-**位置**:`application/publish/ConfigPublisher.java` 的 `change()`
+**位置**:`gateway-application/src/main/java/com/fairylandfuture/gateway/application/publish/ConfigPublisher.java` 的 `change()`
 
 **现象**:Kong 每次加载配置需要 3 秒时,同时提交 12 个修改,此时查询站点也会失败,提示取不到数据库连接。登录同样要查数据库,所以所有需要密钥的接口都受影响。网站访问不受影响。
 
@@ -22,7 +22,7 @@
 
 - [x] 修复
 
-**位置**:`application/service/CertificateIssuer.java` 的 `issue()`
+**位置**:`gateway-application/src/main/java/com/fairylandfuture/gateway/application/service/CertificateIssuer.java` 的 `issue()`
 
 **现象**:Kong 故障期间重试 3 次,证书机构签发了 3 张证书,数据库一张都没有保存。
 
@@ -38,7 +38,7 @@
 
 - [x] 修复
 
-**位置**:`infrastructure/persistence/mapper/CertificateMapper.java` 的 `selectDue()`
+**位置**:`gateway-infrastructure/src/main/java/com/fairylandfuture/gateway/infrastructure/persistence/mapper/CertificateMapper.java` 的 `selectDue()`
 
 **现象**:把 `ACME_DIRECTORY` 从测试环境改为正式环境后,如果 manager 在申请途中重启,启动后会立即再次申请,不等待 15 分钟。
 
@@ -52,7 +52,7 @@
 
 - [x] 修复
 
-**位置**:`application/service/UserServiceApplication.java` 的 `create()`
+**位置**:`gateway-application/src/main/java/com/fairylandfuture/gateway/application/service/UserServiceApplication.java` 的 `create()`
 
 **现象**:同时提交 8 个同名用户,1 个成功,其余 7 个返回 500,应该返回 409。数据没有问题,数据库的唯一约束保证只创建一个。
 
