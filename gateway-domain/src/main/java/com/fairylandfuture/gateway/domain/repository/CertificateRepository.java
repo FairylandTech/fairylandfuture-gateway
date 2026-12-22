@@ -69,6 +69,7 @@ public interface CertificateRepository {
 
     /**
      * 新证书在 Kong 接受之前是待确认的,原来的证书另外保留,Kong 拒绝新证书时换回来。
+     * 连续失败的次数不变,到 {@link #confirmAll} 才清零。
      */
     void saveIssued(IssuedCertificate certificate, String directory, Instant expiresAt, Instant renewAt);
 
@@ -78,7 +79,7 @@ public interface CertificateRepository {
     List<UnconfirmedCertificate> findUnconfirmed();
 
     /**
-     * Kong 已经接受了当前的全部证书,不再保留被替换的证书。
+     * Kong 已经接受了当前的全部证书,不再保留被替换的证书,它们连续失败的次数清零。
      */
     void confirmAll();
 
@@ -88,7 +89,7 @@ public interface CertificateRepository {
     void rejectUnconfirmed(String domain, String error, Instant nextAttempt);
 
     /**
-     * 连续失败的次数。
+     * 连续失败的次数,用来决定下次重试等多久。证书机构没有签发、签好但被 Kong 拒绝都算失败,Kong 接受证书后清零。
      */
     int countFailures(String domain);
 

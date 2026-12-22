@@ -121,6 +121,8 @@ public interface CertificateMapper extends BaseMapper<CertificateDO> {
     /**
      * 新证书在 Kong 接受之前是待确认的,原来的证书移到 previous_*。原来的证书也还没确认时,
      * 保留更早的那张已经被 Kong 接受的证书。
+     * 失败次数这时不清零:Kong 还可能拒绝这张证书,清零的话每次重试都按第一次失败计算间隔,
+     * 一直用最短的间隔向证书机构申请。
      */
     @Update("""
             update certificates
@@ -130,15 +132,18 @@ public interface CertificateMapper extends BaseMapper<CertificateDO> {
                 previous_expires_at = case when unconfirmed then previous_expires_at else expires_at end,
                 unconfirmed = true,
                 directory = #{directory}, chain = #{chain}, private_key = #{privateKey}, expires_at = #{expiresAt},
-                failures = 0, last_error = null, next_attempt_at = #{nextAttemptAt}, renewal_checked_at = now(),
+                last_error = null, next_attempt_at = #{nextAttemptAt}, renewal_checked_at = now(),
                 updated_at = now()
             where domain = #{domain}""")
     void updateIssued(CertificateDO certificate);
 
+    /**
+     * Kong 已经接受,连续失败的次数从这时重新计算。
+     */
     @Update("""
             update certificates
             set unconfirmed = false, previous_directory = null, previous_chain = null, previous_private_key = null,
-                previous_expires_at = null, updated_at = now()
+                previous_expires_at = null, failures = 0, updated_at = now()
             where unconfirmed""")
     void confirmAll();
 

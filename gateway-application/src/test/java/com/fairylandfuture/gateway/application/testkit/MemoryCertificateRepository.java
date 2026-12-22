@@ -176,7 +176,6 @@ final class MemoryCertificateRepository implements CertificateRepository {
             row.chain = certificate.getChain();
             row.privateKey = certificate.getPrivateKey();
             row.expiresAt = expiresAt;
-            row.failures = 0;
             row.lastError = null;
             row.nextAttemptAt = renewAt;
             row.renewalCheckedAt = database.now();
@@ -198,6 +197,7 @@ final class MemoryCertificateRepository implements CertificateRepository {
                 .forEach(found -> database.certificates.update(found, row -> {
                     row.unconfirmed = false;
                     clearPrevious(row);
+                    row.failures = 0;
                     row.updatedAt = database.now();
                 }));
     }

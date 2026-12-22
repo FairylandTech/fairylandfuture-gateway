@@ -190,7 +190,7 @@ class CertificateScheduleRepositoryTest extends InfrastructureTest {
     }
 
     @Test
-    void countsConsecutiveFailuresUntilIssued() {
+    void countsConsecutiveFailuresUntilKongAcceptsTheCertificate() {
         site("站点", ADMIN, List.of(DOMAIN, "good.example.com"), proxy("/", web));
         certificates.createMissing(null);
         Instant next = in(Duration.ofHours(1));
@@ -209,8 +209,11 @@ class CertificateScheduleRepositoryTest extends InfrastructureTest {
         assertThat(certificates.countFailures("missing.example.com")).isZero();
 
         certificate(DOMAIN, in(Duration.ofDays(60)));
-        assertThat(certificates.countFailures(DOMAIN)).isZero();
+        assertThat(certificates.countFailures(DOMAIN)).as("签好了,但 Kong 还可能拒绝").isEqualTo(2);
         assertThat(status(DOMAIN).getLastError()).isNull();
+
+        certificates.confirmAll();
+        assertThat(certificates.countFailures(DOMAIN)).isZero();
     }
 
     @Test

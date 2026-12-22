@@ -222,7 +222,7 @@ comment on column certificates.directory is '签发证书的 ACME 地址';
 comment on column certificates.chain is '证书链,PEM 格式';
 comment on column certificates.private_key is '证书私钥,用 GATEWAY_MASTER_KEY 加密';
 comment on column certificates.expires_at is '证书的过期时间';
-comment on column certificates.failures is '连续失败的次数,签发成功后清零';
+comment on column certificates.failures is '连续失败的次数。签好但被 Kong 拒绝也算失败,Kong 接受证书后清零';
 comment on column certificates.last_error is '最近一次失败的原因,签发成功后清空';
 comment on column certificates.last_attempt_at is '最近一次申请的时间,没有申请过时为空';
 comment on column certificates.next_attempt_at is '下次申请的时间。有证书且没有失败时,是计划续期的时间';

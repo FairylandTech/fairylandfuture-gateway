@@ -114,7 +114,7 @@ class MemoryCertificateRepositoryTest {
     }
 
     @Test
-    void successClearsFailuresAndWaitingIsNotAFailure() {
+    void acceptanceByKongClearsFailuresAndWaitingIsNotAFailure() {
         certificates.saveFailure(A, "失败", in(Duration.ofMinutes(15)));
         certificates.saveFailure(A, "又失败", in(Duration.ofHours(1)));
         certificates.saveWaitingForDns(B, "没有解析记录", in(Duration.ofMinutes(5)));
@@ -130,8 +130,11 @@ class MemoryCertificateRepositoryTest {
         assertThat(row(A).lastError).as("失败的原因保留到签发成功").isEqualTo("又失败");
 
         issue(A);
-        assertThat(certificates.countFailures(A)).isZero();
+        assertThat(certificates.countFailures(A)).as("Kong 还可能拒绝这张证书").isEqualTo(2);
         assertThat(row(A).lastError).isNull();
+
+        certificates.confirmAll();
+        assertThat(certificates.countFailures(A)).isZero();
     }
 
     @Test

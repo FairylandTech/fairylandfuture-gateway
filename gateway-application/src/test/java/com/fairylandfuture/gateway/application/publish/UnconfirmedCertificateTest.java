@@ -220,6 +220,30 @@ class UnconfirmedCertificateTest {
     }
 
     /**
+     * Kong 一直拒绝时,每次重试都要向证书机构申请一张新证书,所以间隔要逐次变长。
+     * 证书签好不算成功,Kong 接受之后失败次数才清零。
+     */
+    @Test
+    void retryIntervalGrowsWhileKongKeepsRejectingTheCertificate() {
+        gateway.proxy.rejectIf = hasCertificateOf(A);
+        issue();
+
+        for (Duration wait : List.of(Duration.ofHours(1), Duration.ofHours(6), Duration.ofHours(24))) {
+            makeFailedDue();
+            issue();
+            assertThat(status(A).getNextAttemptAt())
+                    .isCloseTo(Instant.now().plus(wait), within(1, ChronoUnit.MINUTES));
+        }
+        assertThat(gateway.certificates.countFailures(A)).isEqualTo(4);
+
+        gateway.proxy.rejectIf = configuration -> false;
+        makeFailedDue();
+        issue();
+        assertThat(status(A).getState()).isEqualTo(CertificateState.ACTIVE);
+        assertThat(gateway.certificates.countFailures(A)).as("Kong 接受后重新计数").isZero();
+    }
+
+    /**
      * Kong 没有响应时保存的证书,Kong 恢复后拒绝时只去掉这张证书,正在进行的修改照常完成。
      */
     @Test

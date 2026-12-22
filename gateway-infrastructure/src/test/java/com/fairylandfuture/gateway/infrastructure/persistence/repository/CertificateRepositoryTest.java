@@ -168,6 +168,27 @@ class CertificateRepositoryTest extends InfrastructureTest {
         assertThat(certificates.countFailures(DOMAIN)).isOne();
     }
 
+    /**
+     * 每次被 Kong 拒绝都在原来的次数上加一,重试的间隔才会逐次变长。
+     */
+    @Test
+    void rejectionsAddUpUntilKongAcceptsACertificate() {
+        save(DOMAIN, "v1", DIRECTORY, in(Duration.ofDays(90)));
+        certificates.rejectUnconfirmed(DOMAIN, "Kong 拒绝", in(Duration.ofMinutes(15)));
+        save(DOMAIN, "v2", DIRECTORY, in(Duration.ofDays(90)));
+        assertThat(certificates.countFailures(DOMAIN)).as("重新签好不清零").isOne();
+        certificates.rejectUnconfirmed(DOMAIN, "Kong 拒绝", in(Duration.ofHours(1)));
+        assertThat(certificates.countFailures(DOMAIN)).isEqualTo(2);
+
+        save(DOMAIN, "v3", DIRECTORY, in(Duration.ofDays(90)));
+        save(OTHER_DOMAIN, "w1", DIRECTORY, in(Duration.ofDays(90)));
+        certificates.confirmAll();
+
+        assertThat(certificates.countFailures(DOMAIN)).isZero();
+        assertThat(certificates.countFailures(OTHER_DOMAIN)).isZero();
+        assertThat(status(DOMAIN).getLastError()).isNull();
+    }
+
     @Test
     void rejectingDoesNotTouchAcceptedCertificates() {
         save(DOMAIN, "v1", DIRECTORY, in(Duration.ofDays(90)));
