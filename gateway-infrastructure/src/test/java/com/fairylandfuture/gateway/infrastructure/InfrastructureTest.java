@@ -30,7 +30,7 @@ import com.fairylandfuture.gateway.domain.repository.SiteRepository;
 import com.fairylandfuture.gateway.domain.repository.UpstreamRepository;
 import com.fairylandfuture.gateway.domain.repository.UserRepository;
 import com.fairylandfuture.gateway.domain.service.PluginResolver;
-import com.fairylandfuture.gateway.infrastructure.port.kong.KongConfigs;
+import com.fairylandfuture.gateway.infrastructure.adapter.kong.KongConfigs;
 import com.zaxxer.hikari.HikariDataSource;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.BeforeEach;

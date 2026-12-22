@@ -112,7 +112,7 @@ persistence
   mapper      MyBatis-Plus 的 Mapper
   repository  仓储的实现
   migration   启动时执行一次的迁移,如修改约束
-port          外部系统接口的实现:Kong、ACME、静态文件、变更锁
+adapter       外部系统接口的实现:Kong、ACME、静态文件、变更锁
 shared        私钥加密
 config        配置项和 Spring 配置,并创建领域层需要配置的对象
 ```
@@ -141,8 +141,8 @@ config        配置项和 Spring 配置,并创建领域层需要配置的对象
 | `gateway-application/…/application/service/CertificateIssuer.java`                | 后台签发、续期和重试                                |
 | `gateway-domain/…/domain/service/PluginResolver.java`                             | 计算每条规则最终生效的插件,发布、查询和预览共用     |
 | `gateway-domain/…/domain/model/plugin/valueobject/PluginCatalog.java`             | 可以使用的插件及其校验,新增插件从这里开始           |
-| `gateway-infrastructure/…/infrastructure/port/kong/KongConfigRenderer.java`       | 由业务数据生成 `kong.yml`                           |
-| `gateway-infrastructure/…/infrastructure/port/acme/AcmeCertificateAuthority.java` | 与证书机构交互                                      |
+| `gateway-infrastructure/…/infrastructure/adapter/kong/KongConfigRenderer.java`    | 由业务数据生成 `kong.yml`                           |
+| `gateway-infrastructure/…/infrastructure/adapter/acme/AcmeCertificateAuthority.java` | 与证书机构交互                                      |
 | `gateway-infrastructure/…/infrastructure/persistence/`                            | 数据对象、Mapper 和仓储实现                         |
 | `gateway-interfaces/…/interfaces/web/security/AccessInterceptor.java`             | 普通用户的权限。新增接口默认只有管理员能访问        |
 | `gateway-infrastructure/src/main/resources/schema.sql`                            | 数据表,启动时自动执行。改表结构时在末尾添加可重复执行的语句,并把第一行的版本加 1 |

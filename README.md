@@ -172,7 +172,7 @@ manager 启动时和每分钟都会比对 Kong 的配置与数据库,不一致�
 - **管理页面前后端分离**:manager 不再自带页面,只提供 API 和 Swagger 文档。页面作为单独的前端容器部署,manager 构建时不需要 Node。
 - **单独的前端只提供页面**:`/api/` 由 Kong 直接转给 manager,不经过前端容器,操作日志才能记录访客的 IP,前端停机也不影响 API。启用方法见[单独部署的管理前端](docs/operations.md#单独部署的管理前端)。
 - **固定使用开源镜像 `kong:3.9.5`**:3.10 起没有开源版,不要换成企业版镜像 `kong/kong-gateway`。开源版以后可能停止维护,所以与 Kong
-  有关的代码集中在 `infrastructure/port/kong`,需要更换时只重写这一部分。
+  有关的代码集中在 `infrastructure/adapter/kong`,需要更换时只重写这一部分。
 
 ## 安全
 

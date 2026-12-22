@@ -324,7 +324,7 @@ flowchart TD
 | `domain/model/plugin`、`domain/service` | 插件定义、配置值对象和 `PluginResolver`,只依赖 JDK 和 `common` 包,不依赖 Kong、JSON 库或数据库 |
 | `domain/model/proxy` | `ProxyConfiguration` 携带按规则 ID 索引的生效结果,供发布、状态检查和校准共用 |
 | `infrastructure/persistence` | 数据对象、Mapper、仓储实现、JSONB 与领域值对象转换、规则增量更新、约束变更和迁移标记 |
-| `infrastructure/port/kong` | `KongConfigRenderer` 把每种插件的值对象转换成 Kong 的配置,并组装 Service、Route 和 Consumer |
+| `infrastructure/adapter/kong` | `KongConfigRenderer` 把每种插件的值对象转换成 Kong 的配置,并组装 Service、Route 和 Consumer |
 
 以 `(层级,目标编号,插件名)` 建立内存索引,每条规则只解析一次,不随域名数重复计算。提交完全相同的本层记录时复用 `ConfigPublisher.change` 的变更判断跳过下发。
 即使当前生效值相同,从继承改为显式覆盖仍是需要保存的变更。
