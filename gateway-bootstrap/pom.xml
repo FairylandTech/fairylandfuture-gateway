@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fairylandfuture</groupId>
+        <artifactId>fairylandfuture-gateway</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>fairylandfuture-gateway-bootstrap</artifactId>
+    <name>FairylandFuture Gateway Bootstrap</name>
+    <description>启动类和 application.yml,把各层装配成可以运行的 manager.jar。需要整个应用的测试也在这里</description>
+
+    <dependencies>
+        <!-- application、domain 和 common 由下面两个模块带入 -->
+        <dependency>
+            <groupId>com.fairylandfuture</groupId>
+            <artifactId>fairylandfuture-gateway-interfaces</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fairylandfuture</groupId>
+            <artifactId>fairylandfuture-gateway-infrastructure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-postgres</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Apple 芯片的原生版本,否则要通过 Rosetta 运行 -->
+        <dependency>
+            <groupId>io.zonky.test.postgres</groupId>
+            <artifactId>embedded-postgres-binaries-darwin-arm64v8</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>manager</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <!-- 只在编译时使用 -->
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

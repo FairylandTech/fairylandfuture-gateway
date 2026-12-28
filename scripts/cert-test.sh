@@ -4,7 +4,7 @@
 # 加 --keep 保留环境,便于排查。
 set -uo pipefail
 cd "$(dirname "$0")/.." # 项目根目录
-. ./scripts/cert-test/sandbox.sh
+. ./scripts/lib/sandbox.sh
 WORK=.cert-test
 KEEP=${1:-}
 BAD=unreachable.cert-test.example
@@ -25,7 +25,7 @@ sandbox_env "$WORK"
 cd "$WORK/deploy/dev" || exit 1
 echo "启动测试环境……"
 if ! ./install.sh > install.log 2>&1; then tail -60 install.log; exit 1; fi
-. "$ROOT/scripts/lib-test.sh"
+. "$ROOT/scripts/lib/api.sh"
 start_backend || exit 1
 
 status() { api GET "/sites/$SITE_ID/certificates"; }

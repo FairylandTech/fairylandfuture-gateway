@@ -12,7 +12,7 @@
 
 - 三份 `nginx/default.conf` 内容相同。`deploy/dev` 和 `deploy/prod` 的服务设置也相同,修改时一起改。
 - `docker compose` 命令要在部署目录里执行,例如 `cd deploy/dev && docker compose logs manager`。
-- [备份和迁移](#备份和迁移)只支持 `deploy/dev`。
+- `deploy/dev` 和 `deploy/prod` 都支持[备份和迁移](#备份和迁移)。两边的 `lib.sh`、`backup.sh` 和 `restore.sh` 内容相同,修改时一起改。
 
 ## 本机开发
 
@@ -22,8 +22,8 @@
 ./deploy/local/start.sh
 ```
 
-- 项目根目录没有 `.env` 时,会生成一份供 manager 使用,包括随机的管理员密钥和主密钥。已有时不修改,要让 `KONG_CONFIG_FILE` 和 `SITES_DIR` 指向 `deploy/local/data`,内容见[开发](../README.md#开发)。
-- 在 IDE 里运行 `GatewayApplication`,工作目录设为项目根目录。API 是 `http://127.0.0.1:8080/api/v1`。
+- 项目根目录没有 `.env` 时,会生成一份供 manager 使用,包括随机的管理员密钥和主密钥。已有时不修改,要让 `KONG_CONFIG_FILE` 和 `SITES_DIR` 指向 `deploy/local/data`,内容见[开发说明](development.md#在本机运行)。
+- 在 IDE 里运行 `gateway-bootstrap` 模块的 `GatewayApplication`,工作目录设为项目根目录。API 是 `http://127.0.0.1:8080/api/v1`。
 - 网站的端口是 8000 和 8443,Kong 的管理接口是 8001,Postgres 是 5432,都只监听 127.0.0.1。端口被占用时,把 `deploy/local/.env.example` 复制为 `deploy/local/.env` 再修改。
 - Kong 把证书验证和管理域名的请求转给本机的 8080 端口。后端可以登记为 `host.docker.internal:端口`,或者让后端容器加入 `fairylandfuture-gateway-local-net` 网络后用容器名登记。
 - Postgres 的密码固定是 `gateway`,不要用在服务器上。清空数据库:在 `deploy/local` 里运行 `docker compose down -v`。
@@ -61,7 +61,7 @@ cd /opt/fairylandfuture-gateway
 - `.env` 里有随机生成的密码和密钥,要另外备份。只有数据没有 `.env` 时不能启动。
 - 镜像不公开时,先运行 `docker login ghcr.io`。
 - 查看日志等操作在同一目录里执行,例如 `docker compose logs manager`。
-- `backup.sh` 和 `restore.sh` 只支持 `deploy/dev`,不能用在这里。
+- 用同一目录里的 `backup.sh` 和 `restore.sh` 备份和恢复,见[备份和迁移](#备份和迁移)。
 
 已经用 `./deploy/dev/install.sh` 部署的网关改用这种方式时,把 `deploy/dev/.env` 复制到 `start.sh` 旁边,数据根目录填写 `deploy/dev/data`
 的绝对路径,例如 `./start.sh /path/to/fairylandfuture-gateway/deploy/dev/data`。
@@ -72,9 +72,9 @@ cd /opt/fairylandfuture-gateway
 |-----------------------------|-----------------------------------------------------------------------|
 | `./scripts/smoke.sh`        | 在已部署的网关上临时添加并删除一个站点,检查 API、Kong、静态文件、访问控制和权限。默认检查 `deploy/dev`,检查 `start.sh` 部署的网关时加上它所在的目录,例如 `./scripts/smoke.sh /opt/fairylandfuture-gateway` |
 | `./scripts/cert-test.sh`    | 证书签发、续期、管理域名和单独部署的管理前端(用一个简单的 nginx 代替)。使用测试证书机构 Pebble,不需要域名和公网    |
-| `./scripts/migrate-test.sh` | 演练备份、删除、在新目录恢复                                          |
+| `./scripts/migrate-test.sh` | 演练备份、删除、在新目录恢复。默认用 `deploy/dev`,加上 `prod` 时用 `deploy/prod`:`./scripts/migrate-test.sh prod` |
 
-后两个用 `deploy/dev` 和当前代码临时另起一套独立的网关,使用 18080、18443、18088 端口,不影响正在运行的网关,结束后自动删除。不要同时运行这两个。
+后两个用当前代码临时另起一套独立的网关,使用 18080、18443、18088 端口,不影响正在运行的网关,结束后自动删除。不要同时运行这两个。
 
 ## 日志
 
@@ -101,69 +101,43 @@ git pull
 ./deploy/dev/install.sh
 ```
 
-用 `start.sh` 部署时,用新版本的 `deploy/prod` 覆盖服务器上的文件(保留 `.env`),再用新的版本号运行 `start.sh`。
-
-只更新 manager 时网站访问不中断;Kong 的镜像或设置有变化时会短暂中断。manager 启动时会自动添加缺少的表和字段,不能直接退回旧版本;需要退回时,用更新前的备份恢复。
-
-以前的版本用 Flyway 管理表结构。更新后它的记录表 `flyway_schema_history` 会留在数据库里,不再使用,可以不处理。
-
-### 升级到 0.2.3
-
-- **源码目录的部署移到了 `deploy/dev`。** `.env`、`data` 和 `backups` 从项目根目录移到 `deploy/dev`,manager 改为用本地代码构建,不再下载发布的镜像,`.env` 里的 `MANAGER_VERSION` 不再起作用。要使用发布的镜像,改用 `deploy/prod`。升级步骤:
-
-  ```bash
-  ./deploy/backup.sh       # 旧版本的脚本,git pull 之后就没有了
-  git pull
-  ./deploy/dev/install.sh
-  ```
-
-  `install.sh` 发现项目根目录有旧的 `.env` 时,先构建 manager,再停止全部容器,把 `.env`、`data` 和 `backups` 移到 `deploy/dev`,然后重新启动。网站会短暂中断。用 `crontab` 定时备份的,要改为 `cd /path/to/fairylandfuture-gateway && ./deploy/dev/backup.sh --keep 7 >> deploy/dev/backups/backup.log 2>&1`。以后的 `docker compose` 命令都要在 `deploy/dev` 里执行。
-- **容器和网络改名。** 默认的容器名前缀从 `fairyland-gateway` 改为 `fairylandfuture-gateway`,例如 `fairylandfuture-gateway-kong`,升级时所有容器会重建一次,网站短暂中断。已安装的网关继续使用原来的 `fairyland-gateway-net` 网络(`install.sh` 和 `start.sh` 会把它写进 `.env` 的 `GATEWAY_NET`),后端容器不用改。新安装的网关使用 `fairylandfuture-gateway-net`。
-- **manager 不再自带管理页面。** 打开 `http://127.0.0.1:8088/` 会返回 401,管理域名的首页返回 404。管理页面改为[单独部署的管理前端](#单独部署的管理前端),前端可用之前,用 API 或 [Swagger 文档](#管理页面)管理。
-- 管理域名不再转发首页和 `/ui/` 下除 API 文档以外的路径,Kong 的配置有变化,升级后会重新下发一次,网站不中断。没有设置管理域名时,Kong 的配置与以前相同。已有的 `.env` 不用修改。
-- 启用了[单独部署的管理前端](#单独部署的管理前端)时,管理域名除 `/api/`、API 文档和证书验证以外的路径都转给前端,不再只转发首页和 `/ui/`。已经用 `latest` 镜像启用了前端的网关,升级后会再重新下发一次 Kong 配置,网站不中断。
-
-用 `start.sh` 部署、并且要启用它时,先用新版本的 `deploy/prod` 覆盖服务器上的文件(保留 `.env`),再运行 `start.sh`。只更新 manager 镜像时,`.env` 里的新设置不起作用。
-
-### 升级到 0.2.2
-
-除了 manager 镜像,`docker-compose.yml` 和 nginx 的配置也有修改。用 `start.sh` 部署时,要先用新版本的 `deploy/prod` 覆盖服务器上的文件(保留 `.env`),再运行 `start.sh`。只更新镜像时,`/docs` 到 `/docs/` 的跳转会返回 404。Kong 的设置有变化,会重建一次,网站短暂中断。
-
-升级前检查下面两项:
-
-- **规则按完整的路径段匹配。** 以前 `/api` 也会匹配 `/api-v2`,现在只匹配 `/api` 和 `/api/…`。依赖以前行为的站点要为其他路径单独添加规则。
-- **新建的静态规则会去掉路径前缀。** 已有的规则不变。以前为 `/docs/` 规则准备的 zip 要把文件放在 `docs` 目录里,新建的规则不需要。需要以前的方式时,设置 `"stripPrefix": false`。
-
-### 从 0.1.1 升级
-
-新版本改了容器和网络的名称,数据库从 Docker 卷 `gateway_pg-data` 移到了 `deploy/dev/data/postgres`。按上面的步骤更新即可,`./deploy/dev/install.sh` 会自动完成迁移:
-
-- 迁移时所有容器都会停止,网站会短暂中断,数据库越大时间越长。
-- 已安装的网关继续使用原来的 `gateway-net` 网络(写在 `.env` 的 `GATEWAY_NET` 里),后端容器不用改。新安装的网关使用
-  `fairylandfuture-gateway-net`。
-- 旧的数据库卷会保留。确认一切正常后,可以运行 `docker volume rm gateway_pg-data` 删除。
-
-### 从 0.1.0 升级
-
-0.1.1 把 5 个建表脚本合并成了 1 个,并给每个表加上了 `id`、`enabled`、`created_at`、`updated_at` 和注释。已安装 0.1.0
-的数据库需要手动升级一次,否则 manager 会拒绝启动。网站访问不受影响。
+用 `start.sh` 部署时,先用新版本的 `deploy/prod` 覆盖服务器上的文件,保留 `.env` 和 `backups`,再备份和更新。覆盖文件不影响正在运行的网关:
 
 ```bash
+cd /opt/fairylandfuture-gateway
 ./backup.sh
-docker compose stop manager
-git pull
-docker exec -i "$(docker ps -q --filter label=com.docker.compose.project=gateway --filter label=com.docker.compose.service=postgres)" \
-  psql -U gateway -d gateway -v ON_ERROR_STOP=1 -q -1 < deploy/dev/upgrade-0.1.0.sql
-./deploy/dev/install.sh
+./start.sh /srv/gateway v0.3.0
 ```
 
-`git pull` 之后项目根目录没有 `docker-compose.yml` 了,所以用 `docker exec` 执行升级语句。改过 `COMPOSE_PROJECT_NAME` 时,把命令里的 `gateway` 换成它。
+只更新 manager 时网站访问不中断;Kong 的镜像或设置有变化时会短暂中断。
 
-升级语句在一个事务里执行,中途出错时数据库不变。已有数据的 `created_at` 和 `updated_at`,原来没有记录的,填写为升级的时间。0.1.0
-的备份只能在 0.1.0 上恢复。
+只支持从 0.2.3 更新。更早的版本要先更新到 0.2.3(提交 `9b057e4`),按那个版本的 `docs/operations.md` 操作,确认正常后再更新到新版本。`deploy/dev/install.sh` 发现项目根目录有 0.2.2 或更早版本的 `.env` 时会拒绝执行,不影响正在运行的网关。
 
-安装、备份和恢复的脚本现在在 `deploy/dev`。如果用 `crontab` 定时备份,要把其中的 `./backup.sh` 改成
-`./deploy/dev/backup.sh`,备份在 `deploy/dev/backups`。
+### 退回旧版本
+
+manager 启动时会自动添加缺少的表和字段,所以不能只换回旧版本,还要恢复更新前的备份。备份之后的修改会丢失。
+
+用 `start.sh` 部署时:
+
+1. 把 `.env` 里的 `MANAGER_VERSION` 改成更新前的版本,例如 `v0.2.3`。这时不要运行 `start.sh`,否则旧版本会连到新版本的数据库。
+2. 运行 `./restore.sh backups/gateway-日期-时间.tar --replace`,使用更新前的备份。它先备份现有数据,再恢复数据,最后启动旧版本。新版本的 manager 无法启动时也可以这样退回。
+
+用 `deploy/dev` 部署时,先把代码换回更新前的版本,再运行 `./deploy/dev/restore.sh 备份文件 --replace`。
+0.2.3 的脚本要求 manager 能正常启动。退回 0.2.3 而 manager 无法启动时,先在 `deploy/dev` 里运行 `docker compose down`,把 `data` 移到别处,再运行 `restore.sh`,不加 `--replace`。
+
+### 升级到 0.3.0
+
+- **Kong 的服务和路由改名一次,限流计数清零一次。** 规则的服务名从按顺序的 `site-站点编号-序号` 改为按[规则编号](api.md#规则编号)的 `site-站点编号-r规则编号`,补斜杠的跳转服务和各域名的路由也一样。升级后 manager 会重新下发一次 Kong 配置,网站不中断。以后调整顺序、修改路径都不再改名。用 Kong 的服务名或路由名做监控、查日志的,要改用新的名称。
+- **启动时修改 `site_rules` 的两个唯一约束**,改为提交时才检查,用于交换两条规则的顺序或路径。修改期间会锁住这张表、重建两个索引,规则很多时启动会慢一些。完成后记入新表 `gateway_migrations`,以后启动不再执行。修改失败时 manager 停止启动,数据库不变,Kong 继续使用原来的配置。迁移完成之前,manager 不接受管理 API 的请求,也不校准 Kong 的配置。
+- **不支持带着 0.2.x 的访问控制升级。** 访问控制改为[插件设置](api.md#访问控制),保存在新表 `plugin_configs`。这个版本不转换原来的 IP 黑白名单、访问密钥和限流,也不再读取它们。数据库里有这些设置时 manager 停止启动,日志写明原因,数据不变,Kong 继续使用原来的配置,网站不受影响。换回 0.2.x 的镜像就能继续使用。没有设置过访问控制的网关可以直接升级。
+- 确实要升级时,先在 0.2.x 里记下并清空全部站点的访问控制,升级后再用插件重新设置。**从清空到重新设置好,这些网站没有保护**,可以先停用后端,或者在服务器的防火墙上限制访问。
+- **每次启动都检查插件设置。** 有不认识的插件、不允许的层级或无效的配置时停止启动,日志写明站点、规则和插件名,Kong 继续使用原来的配置。不会跳过有问题的设置,否则已经生效的访问控制会悄悄消失。
+- **升级成功后,禁止只把 manager 降级到 0.2.x。** 旧版本不认识插件设置,启动后的第一次校准和之后每分钟的校准都会去掉线上的访问控制。需要退回时,用升级前的备份恢复数据库,再运行对应版本的 manager。恢复备份会丢失备份之后的修改。
+- 旧的调用方仍然可以用 `ipAllow`、`ipDeny`、`requireKey` 和 `rateLimit`,含义变为站点或规则这一层的覆盖,见[旧的访问控制字段](api.md#旧的访问控制字段)。启用全局默认插件之前,先把依赖这些字段判断访问权限的调用方改为查询生效结果。
+- 表结构版本升到 8。0.3.0 的备份不能在旧版本上恢复。
+- 修改站点时,不传 `ruleId` 的调用方仍按路径对应原有的规则,不用修改。
+
+升级前按[备份和迁移](#备份和迁移)备份。最好先在备份的副本上启动新版本,比较升级前后的路由、插件、鉴权和限流。上线后确认系统状态里 Kong 与数据库已同步,再开放修改。
 
 ## 证书
 
@@ -173,7 +147,7 @@ docker exec -i "$(docker ps -q --filter label=com.docker.compose.project=gateway
 2. 阅读 [Let's Encrypt 服务条款](https://letsencrypt.org/repository/),同意后在 `.env` 中设置 `ACME_TERMS_AGREED=true`
    ,再运行 `./deploy/dev/install.sh`。
 3. 查看[状态](api.md#接口列表):`GET /api/v1/sites/{id}/certificates`。此时使用测试环境,浏览器会提示证书不受信任,这是正常的。
-4. 状态变为 `ACTIVE` 后,设置 `ACME_DIRECTORY=acme://letsencrypt.org` 并运行 `./deploy/dev/install.sh`,所有证书会自动换成正式证书。
+4. 状态变为 `ACTIVE` 后,设置 `ACME_DIRECTORY=acme://letsencrypt.org` 并运行 `./deploy/dev/install.sh`,所有证书会自动换成正式证书。15 分钟内申请过的域名,等满 15 分钟再换。
 
 先用测试环境,是因为正式环境的失败次数和签发数量都有限制。
 
@@ -183,7 +157,10 @@ docker exec -i "$(docker ps -q --filter label=com.docker.compose.project=gateway
 - 域名移除后,有效的证书默认保留 7 天,用 `CERTIFICATE_RETENTION` 调整。期间同一用户重新绑定时直接使用。
 - 每个域名一张证书,签发后 HTTP 自动跳转到 HTTPS。站点设置 `"forceHttps": false` 时不跳转。
 - 优先按证书机构建议的时间续期,没有建议时在剩余三分之一有效期时续期。续期失败时旧证书继续使用。
-- 失败后依次等待 15 分钟、1 小时、6 小时、24 小时重试。修好问题后可以调用 `retry` 立即重试,但距离这个域名上次尝试要超过 15 分钟。
+- 签好证书时 Kong 没有响应,证书照常保存,不算失败,也不会重新签发。Kong 恢复后由每分钟一次的自动修复下发。Kong 明确拒绝的证书不保存,按失败处理。
+- 磁盘已满或目录没有权限,写不了 `kong.yml` 时,签好的证书同样照常保存,日志里有“没能写入 kong.yml”。问题解决后由自动修复补写。在此之前,通过 API 的修改都会失败并回滚。
+- Kong 接受之前,新证书替换掉的旧证书另外保留。Kong 恢复后才拒绝新证书时,manager 换回旧证书(第一次签发的域名则不再使用证书),按失败处理并稍后重新申请,其他修改照常下发,不需要人工处理。移除域名时保留的证书重新使用时也一样。
+- 失败后依次等待 15 分钟、1 小时、6 小时、24 小时重试。证书签好但被 Kong 拒绝也算失败,Kong 接受证书后才重新计数。修好问题后可以调用 `retry` 立即重试,但距离这个域名上次尝试要超过 15 分钟。
 
 | 状态      | 含义                                             |
 |-----------|--------------------------------------------------|
@@ -285,28 +262,31 @@ ssh -L 8089:127.0.0.1:8089 用户@服务器
 
 ## 备份和迁移
 
-只支持 `deploy/dev`。在项目根目录执行:
+`deploy/dev` 和 `deploy/prod` 的用法相同,都在部署目录里执行:`deploy/dev`,或者服务器上 `start.sh` 所在的目录。需要 `openssl`、`curl` 和 `tar`。
 
 ```text
-./deploy/dev/backup.sh            # 生成 deploy/dev/backups/gateway-日期-时间.tar
-./deploy/dev/backup.sh --keep 7   # 同时只保留最近 7 份
+./backup.sh            # 生成 backups/gateway-日期-时间.tar
+./backup.sh --keep 7   # 同时只保留最近 7 份
 ```
 
 - 包含数据库(站点、证书、账号)和静态文件。备份期间暂停 manager,管理 API 短暂不可用,网站访问不受影响。
 - 不包含 `.env`。其中的 `GATEWAY_MASTER_KEY` 用来解密证书私钥,**没有它就不能恢复备份**。请把 `.env` 另外保存,不要和备份放在一起。
-- 备份默认保存在本机,应再复制到其他机器。每天凌晨 3 点自动备份可以用 `crontab -e` 添加:
+- 备份保存在部署目录的 `backups` 里,不在 `DATA_DIR` 里。空间不够时,可以把 `backups` 换成指向其他磁盘的符号链接。
+- 备份默认保存在本机,应再复制到其他机器。先手动备份一次,再用 `crontab -e` 添加每天凌晨 3 点的自动备份,目录换成实际的部署目录:
 
   ```text
-  0 3 * * * cd /path/to/fairylandfuture-gateway && ./deploy/dev/backup.sh --keep 7 >> deploy/dev/backups/backup.log 2>&1
+  0 3 * * * cd /opt/fairylandfuture-gateway && ./backup.sh --keep 7 >> backups/backup.log 2>&1
   ```
 
 迁移到新服务器:
 
-1. 旧服务器:运行 `./deploy/dev/backup.sh`。之后不要再修改站点,否则新服务器上没有这些修改。
-2. 把代码、备份文件和旧服务器的 `deploy/dev/.env` 复制到新服务器,`.env` 放在 `deploy/dev` 里。需要时修改 `.env` 里的端口和网段。
-3. 新服务器:运行 `./deploy/dev/restore.sh 备份文件`。不用先运行 `install.sh`。
+1. 旧服务器:运行 `./backup.sh`。之后不要再修改站点,否则新服务器上没有这些修改。
+2. 把部署文件、备份文件和旧服务器的 `.env` 复制到新服务器。`deploy/dev` 需要全部代码,`deploy/prod` 只需要这个目录,`.env` 都放在部署目录里。需要时修改 `.env` 里的端口、网段和 `DATA_DIR`。
+3. 新服务器:运行 `./restore.sh 备份文件`。不用先运行 `install.sh` 或 `start.sh`。
 4. 让后端在新服务器上可用:后端容器加入 `fairylandfuture-gateway-net`;后端地址有变化时,用 `PUT /api/v1/upstreams/{id}` 修改。
 5. 修改 DNS 之前,按 `restore.sh` 最后显示的命令检查每个域名。原有证书可以直接使用,不会重新签发。
 6. 把 DNS 改到新服务器,确认访问正常后再停掉旧服务器。
 
-当前网关已有数据时,`restore.sh` 会拒绝执行。加上 `--replace` 后,会先自动备份再替换。恢复中途失败时,原有数据不变。
+- 当前网关已有数据时,`restore.sh` 会拒绝执行。加上 `--replace` 后,会先自动备份再替换。恢复中途失败时,原有数据不变。
+- 不能用旧版本恢复新版本的备份。`deploy/prod` 按 `.env` 里 `MANAGER_VERSION` 的镜像判断,`deploy/dev` 按当前代码判断。
+- 两种部署方式的备份可以互相恢复,例如在测试服务器上用生产环境的备份试用新版本。`GATEWAY_MASTER_KEY` 要与备份时相同,`ACME_TERMS_AGREED` 保持 `false`,避免重复申请证书。

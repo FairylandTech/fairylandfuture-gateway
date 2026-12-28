@@ -6,7 +6,7 @@
 
 > [!WARNING]
 > 第一期和第二期功能已写完,自动化测试使用模拟的 Kong 和证书机构,还没有在真实环境完成验收。请先在测试服务器上运行
-> `scripts/` 里的[检查脚本](docs/operations.md#检查),不要直接用于生产环境。已知缺陷见 [TODO.md](TODO.md)。
+> `scripts/` 里的[检查脚本](docs/operations.md#检查),不要直接用于生产环境。
 
 ## 功能
 
@@ -14,12 +14,12 @@
 - **反向代理**:按域名和路径转发,支持 WebSocket 和多个后端地址,可以设置读超时。
 - **静态网站**:上传 zip 立即发布,可以放在任意路径下,可以切换版本和回滚,支持单页应用。
 - **自动 HTTPS**:通过 Let's Encrypt 为每个域名签发和续期证书,失败时自动重试。
-- **访问控制**:按站点设置 IP 黑白名单,按路径设置限流和密钥鉴权。
+- **访问控制**:IP 黑白名单、密钥鉴权、限流、跨域和请求大小限制。管理员可以设置全局默认值,站点和路径可以覆盖或禁用,修改前可以预览影响。
 - **管理页面**:前后端分离,由单独部署的前端容器 `admin-web` 提供,正在开发。manager 只提供 API 和 Swagger 文档。
 - **多用户**:每个人使用自己的 API Key,普通用户只能管理自己的站点,所有修改都有日志。
 - **安全变更**:Kong 不接受新配置时自动回滚,已有网站不受影响。
 - **便于接入**:错误有固定的错误码,站点可以记录外部系统的编号,重复提交不会重复创建。
-- **可迁移**:一条命令备份,在新服务器恢复后不用重新签发证书。目前只支持从源码目录安装的网关。
+- **可迁移**:一条命令备份,在新服务器恢复后不用重新签发证书。
 
 后续计划见[路线图](#路线图)。
 
@@ -114,21 +114,23 @@ HTTPS。
 | 目录           | 用途                                   | 启动                                   |
 |----------------|----------------------------------------|----------------------------------------|
 | `deploy/local` | 本机开发,manager 在 IDE 里运行         | `./deploy/local/start.sh`              |
-| `deploy/dev`   | 测试服务器,manager 用本地代码构建,支持备份和恢复 | `./deploy/dev/install.sh`      |
+| `deploy/dev`   | 测试服务器,manager 用本地代码构建      | `./deploy/dev/install.sh`              |
 | `deploy/prod`  | 生产服务器,不需要源码,使用发布的镜像   | `./start.sh /srv/gateway v0.2.0`       |
 
 生产服务器上只把 `deploy/prod` 目录复制过去,再指定数据目录(绝对路径)和版本。不填版本时沿用 `.env` 里的设置,默认是 `latest`。镜像不公开时,先运行 `docker login ghcr.io`。
 
+测试服务器和生产服务器都可以用部署目录里的 `backup.sh` 和 `restore.sh` 备份、恢复和迁移,见[备份和迁移](docs/operations.md#备份和迁移)。
+
 ### 从旧版本升级
 
-先备份,再按[更新](docs/operations.md#更新)一节操作。0.2.3 把源码目录里的 `.env`、`data` 和 `backups` 移到了 `deploy/dev`,`install.sh` 会自动移动,网站会短暂中断。从 0.1.1 升级时会迁移数据库;从 0.1.0 升级需要先手动执行一次升级脚本。
+更新前要先备份,步骤见[更新](docs/operations.md#更新)。更新后不正常时,可以[退回旧版本](docs/operations.md#退回旧版本)。只支持从 0.2.3 更新,更早的版本要先更新到 0.2.3。
 
 ## 文档
 
 - [API 使用说明](docs/api.md):站点、静态文件发布、访问控制、用户和权限、接口列表。运行后可以打开 Swagger 文档 `/ui/docs`
 - [部署和运维](docs/operations.md):本机开发、测试服务器、生产环境、检查、日志、更新、证书、管理域名、管理前端、备份和迁移
-- [Kong 插件注册与配置继承设计](docs/plugin-design.md):设计提案,尚未实现
-- [TODO](TODO.md):已知缺陷和修复思路
+- [Kong 插件注册与配置继承设计](docs/design/plugin-design.md):0.3.0 已按它实现,真实环境验收尚未完成
+- [开发说明](docs/development.md):在本机运行、模块和分包、测试、主要文件的位置、发布镜像
 
 ## 工作原理
 
@@ -170,7 +172,7 @@ manager 启动时和每分钟都会比对 Kong 的配置与数据库,不一致�
 - **管理页面前后端分离**:manager 不再自带页面,只提供 API 和 Swagger 文档。页面作为单独的前端容器部署,manager 构建时不需要 Node。
 - **单独的前端只提供页面**:`/api/` 由 Kong 直接转给 manager,不经过前端容器,操作日志才能记录访客的 IP,前端停机也不影响 API。启用方法见[单独部署的管理前端](docs/operations.md#单独部署的管理前端)。
 - **固定使用开源镜像 `kong:3.9.5`**:3.10 起没有开源版,不要换成企业版镜像 `kong/kong-gateway`。开源版以后可能停止维护,所以与 Kong
-  有关的代码集中在 `infrastructure/port/kong`,需要更换时只重写这一部分。
+  有关的代码集中在 `infrastructure/adapter/kong`,需要更换时只重写这一部分。
 
 ## 安全
 
@@ -187,126 +189,13 @@ manager 启动时和每分钟都会比对 Kong 的配置与数据库,不一致�
 
 ## 开发
 
-manager 使用 Java 25、Spring Boot 4.2、MyBatis-Plus、acme4j 和 springdoc。
-
-开发需要 Java 25 和 Maven,不需要 Docker:测试使用内嵌的 Postgres,以及模拟的 Kong 和证书机构。
+manager 使用 Java 25、Spring Boot 4.2、MyBatis-Plus、acme4j 和 springdoc。开发需要 Java 25 和 Maven,运行测试不需要 Docker:
 
 ```bash
 mvn test
 ```
 
-在本机运行 `GatewayApplication` 时,先用 `./deploy/local/start.sh` 启动 Kong、静态文件服务和 Postgres。manager 的设置都写在项目根目录的 `.env` 里,不使用 Spring 的 profile。工作目录必须是项目根目录。没有 `.env` 时 `start.sh` 会生成:
-
-```text
-# 两个密钥用 openssl rand -hex 32 生成
-GATEWAY_ADMIN_KEY=
-GATEWAY_MASTER_KEY=
-DB_URL=jdbc:postgresql://localhost:5432/gateway
-DB_USER=gateway
-DB_PASSWORD=gateway
-KONG_ADMIN_URL=http://localhost:8001
-KONG_CONFIG_FILE=deploy/local/data/kong/kong.yml
-SITES_DIR=deploy/local/data/sites
-```
-
-值后面不能写注释。`SQL_INIT_MODE=never` 可以关闭启动时的自动建表。
-
-在完整的环境里试用本地代码时,用 `./deploy/dev/install.sh`,它每次都会重新构建 manager。
-
-以上命令都在项目根目录执行。项目包含两个 Maven 模块:
-
-```
-gateway-common   共用的枚举、异常、工具类、返回格式和 trace id,不依赖 gateway-manager
-gateway-manager  管理 API,依赖 gateway-common
-```
-
-gateway-manager 按 DDD 分层,包名为 `com.fairylandfuture.gateway`:
-
-```
-interfaces      REST 接口、权限检查、定时任务的入口
-application     用例编排和事务
-domain          领域模型、业务规则,以及仓储和外部系统的接口
-infrastructure  MyBatis-Plus、Kong、ACME、文件、配置
-```
-
-各层按类别分包。`interfaces`:
-
-```
-rest
-  controller  REST 接口
-  payload     请求和响应的内容,按业务分子包
-web
-  security    认证、权限检查和操作日志
-  trace       trace id 和访问日志
-  error       统一的错误响应
-  openapi     Swagger 文档的公共部分。接口和字段的说明写在 controller 和 payload 的注解里
-  shared      多个子包共用的请求信息:当前用户的属性名、Kong 添加的请求头
-job           定时任务
-```
-
-`application`:
-
-```
-service     用例,以及配置下发、证书签发和启动检查
-contract    接口层只通过它们与应用层交换数据
-  command   用例的输入
-  result    用例的结果
-  shared    输入和结果都用到的类型:当前用户
-port        由接口层实现的接口:操作日志的说明
-```
-
-`domain`:
-
-```
-model       聚合和实体,命名为 XxxDomain,按业务分子包。各业务的值对象在它的 valueobject 子包里
-repository  仓储接口
-service     领域服务:续期策略、版本保留策略、后端地址检查
-port        外部系统的接口:证书机构、代理服务器、静态文件、变更锁
-```
-
-`infrastructure`:
-
-```
-persistence
-  dataobject  数据对象,按业务分子包
-  mapper      MyBatis-Plus 的 Mapper
-  repository  仓储的实现
-port          外部系统接口的实现:Kong、ACME、静态文件、变更锁
-shared        私钥加密
-config        配置项和 Spring 配置,并创建领域层需要配置的对象
-```
-
-`domain` 只依赖 JDK 和 `gateway-common` 模块里的枚举、异常、工具类,只能被 `application` 和 `infrastructure` 引用。
-`interfaces` 只依赖 `application`。`application` 不依赖 `infrastructure` 和 `interfaces`。`ArchitectureTest` 会检查这些约定,以及不使用
-`record`。
-
-| 位置                                                     | 内容                                                |
-|----------------------------------------------------------|-----------------------------------------------------|
-| `deploy/local/`                                          | 本机开发:Kong、静态文件服务和 Postgres             |
-| `deploy/dev/`                                            | 测试服务器:容器和网络,安装、备份和恢复的脚本      |
-| `deploy/prod/`                                           | 没有源码的服务器用的启动脚本和配置                  |
-| `scripts/`                                               | 检查部署结果的脚本                                  |
-| `.github/workflows/manager-image.yml`                    | 构建和发布 manager 镜像                             |
-| `deploy/*/nginx/default.conf`                            | 静态文件服务的 nginx 配置,三份内容相同             |
-| `application/service/ConfigPublisher.java`               | 所有修改的入口:加锁、保存、下发、提交               |
-| `application/service/CertificateIssuer.java`             | 后台签发、续期和重试                                |
-| `infrastructure/port/kong/KongConfigRenderer.java`       | 由业务数据生成 `kong.yml`                           |
-| `infrastructure/port/acme/AcmeCertificateAuthority.java` | 与证书机构交互                                      |
-| `infrastructure/persistence/`                            | 数据对象、Mapper 和仓储实现                         |
-| `interfaces/web/security/AccessInterceptor.java`         | 普通用户的权限。新增接口默认只有管理员能访问        |
-| `gateway-manager/src/main/resources/schema.sql`          | 数据表,启动时自动执行。改表结构时在末尾添加可重复执行的语句,并把第一行的版本加 1 |
-
-### 发布镜像
-
-GitHub Actions 构建 amd64 和 arm64 镜像,发布到 `ghcr.io/fairylandtech/fairylandfuture/fairylandfuture-gateway-manager`:
-
-| 触发条件                             | 更新的标签                |
-|--------------------------------------|---------------------------|
-| 推送到 `main`,或向 `main` 提交 PR   | `latest`                  |
-| 推送版本标签,如 `v0.2.0`、`v1.0.0-rc1` | 同名标签,同时更新 `latest` |
-
-- PR 还没合并时也会更新 `latest`,所以正式使用时应指定版本号。来自 fork 的 PR 只构建,不发布。
-- 构建镜像时不运行测试,提交前先在本地执行 `mvn test`。
+在本机运行、模块和分包、测试的写法、主要文件的位置和发布镜像,见[开发说明](docs/development.md)。
 
 ## 路线图
 
@@ -314,10 +203,10 @@ GitHub Actions 构建 amd64 和 arm64 镜像,发布到 `ghcr.io/fairylandtech/fa
 |--------|-----------------------------------------------------------------------------------|----------------------|
 | 第一期 | 反向代理、静态网站、自动 HTTPS、多用户、操作日志、管理域名、备份和迁移            | 已写完,等待真实环境验收 |
 | 第二期 | 网站的限流、IP 黑白名单和接口鉴权(使用 Kong 自带的插件)                         | 已写完,等待真实环境验收 |
-| 0.3.0  | 插件配置继承:管理员设置全局默认插件,站点和路径可以覆盖或禁用。先迁移已有的限流、IP 黑白名单和接口鉴权,再开放 CORS 和请求大小限制。见[设计提案](docs/plugin-design.md) | 设计中,未开始        |
+| 0.3.0  | 插件配置继承:管理员设置全局默认插件,站点和路径可以覆盖或禁用。先迁移已有的限流、IP 黑白名单和接口鉴权,再开放 CORS 和请求大小限制。见[设计提案](docs/design/plugin-design.md) | 已写完,等待真实环境验收,管理页面在前端仓库 |
 | 第三期 | DNS 验证、泛域名证书                                                              | 未开始               |
 
-0.3.0 的第一步(规则改用稳定的 ID)可以提前在 0.2.x 单独发布,升级时业务服务和路由改名一次,限流计数清零一次。
+0.3.0 不转换 0.2.x 的访问控制(IP 黑白名单、访问密钥和限流),数据库里有这些设置时 manager 停止启动,网站继续使用原来的配置。见[升级到 0.3.0](docs/operations.md#升级到-030)。
 
 导入已有证书也还没有实现。不打算做:多机集群、管理多套网关的中央平台、让调用方直接提交 Kong 配置。
 

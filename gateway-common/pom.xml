@@ -12,20 +12,12 @@
 
     <artifactId>fairylandfuture-gateway-common</artifactId>
     <name>FairylandFuture Gateway Common</name>
+    <description>各层共用的枚举、异常、工具类和 trace id,不依赖其他模块</description>
 
     <dependencies>
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-annotations</artifactId>
-        </dependency>
-        <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <scope>provided</scope>
         </dependency>
     </dependencies>
 </project>

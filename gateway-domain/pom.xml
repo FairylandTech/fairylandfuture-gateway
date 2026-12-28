@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fairylandfuture</groupId>
+        <artifactId>fairylandfuture-gateway</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>fairylandfuture-gateway-domain</artifactId>
+    <name>FairylandFuture Gateway Domain</name>
+    <description>领域模型、业务规则,以及仓储和外部系统的接口。只依赖 JDK 和 common</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.fairylandfuture</groupId>
+            <artifactId>fairylandfuture-gateway-common</artifactId>
+        </dependency>
+    </dependencies>
+</project>

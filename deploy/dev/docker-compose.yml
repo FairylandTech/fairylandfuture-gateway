@@ -74,7 +74,6 @@ services:
     # 用本地代码构建,不下载发布的镜像。install.sh 每次都会重新构建
     build:
       context: ../..
-      dockerfile: gateway-manager/Dockerfile
     image: fairylandfuture-gateway-manager:dev
     container_name: "${CONTAINER_PREFIX:-fairylandfuture-gateway}-manager"
     restart: unless-stopped
